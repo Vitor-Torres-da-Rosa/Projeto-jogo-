@@ -1,0 +1,33 @@
+{
+ "modelos": [
+  "cavaleiro.glb",
+  "soldado.glb"
+ ],
+ "texturas": [
+  "chao_areia.jpg",
+  "chao_estrada_pedra.jpg",
+  "chao_grama.jpg",
+  "chao_rocha.jpg",
+  "chao_rocha_escura.jpg",
+  "chao_terra.jpg"
+ ],
+ "musica": [
+  "inicio.mp3"
+ ],
+ "vegetacao": [
+  "arvore_morta.bin",
+  "arvore_morta_lo.bin",
+  "arvore_morta_tex.jpg",
+  "arvore_redonda.bin",
+  "arvore_redonda_lo.bin",
+  "arvore_redonda_tex.jpg",
+  "carvalho.bin",
+  "carvalho_lo.bin",
+  "carvalho_tex.jpg",
+  "pinheiro.bin",
+  "pinheiro_lo.bin",
+  "pinheiro_tex.jpg",
+  "tufo_grama.bin",
+  "tufo_grama_tex.jpg"
+ ]
+}

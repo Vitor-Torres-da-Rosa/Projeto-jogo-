@@ -1,0 +1,49 @@
+# Monta o app Android sozinho a cada envio e publica o .apk em "Releases".
+name: Montar APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Lista de arquivos do jogo
+        run: python3 ferramentas/gerar_lista.py
+
+      - name: Montar o APK
+        working-directory: android
+        env:
+          VERSAO: ${{ github.run_number }}
+        run: |
+          # se existir o segredo ASSINATURA_BASE64, usa essa chave; senão a chave de teste do repositório
+          if [ -n "${{ secrets.ASSINATURA_BASE64 }}" ]; then
+            echo "${{ secrets.ASSINATURA_BASE64 }}" | base64 -d > chave.jks
+            export CHAVE_ARQUIVO=$PWD/chave.jks CHAVE_SENHA="${{ secrets.ASSINATURA_SENHA }}" CHAVE_ALIAS="${{ secrets.ASSINATURA_ALIAS }}"
+          fi
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../Caminho-da-Fortaleza.apk
+
+      - name: Publicar em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Caminho da Fortaleza ${{ github.run_number }}
+          body: |
+            Montado a partir do envio ${{ github.sha }}.
+            Baixe o arquivo **Caminho-da-Fortaleza.apk** abaixo e instale no celular.
+          files: Caminho-da-Fortaleza.apk
+          make_latest: true

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Caminho da Fortaleza</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07090a">
+<link rel="stylesheet" href="jogo.css">
+</head>
+<body>
+<canvas id="game" aria-label="Mundo 3D"></canvas>
+<div id="cine" aria-hidden="true"></div>
+<div class="fx" id="fx-water"></div>
+<div class="fx" id="fx-vignette"></div>
+<div class="fx" id="fx-low"></div>
+<div class="fx" id="fx-hurt"></div>
+<div class="fx" id="fx-flash"></div>
+
+<div id="hud" hidden>
+  <div class="hud-top">
+    <div class="tl">
+      <div class="hero-card">
+        <div class="hc-portrait"><img id="hc-img" alt=""><svg id="hc-ico" data-ic="user"></svg></div>
+        <div class="hc-main">
+          <div class="hc-lvl"><span id="hc-lvl">Nv. 1</span><span class="hc-pts" id="hc-pts"></span></div>
+          <div class="hc-bar hp" id="hc-hpw"><i class="g" id="hc-hpg"></i><i class="f" id="hc-hp"></i><span id="hc-hp-t">100 / 100</span></div>
+          <div class="hc-bar mp"><i class="f" id="hc-mp"></i><span id="hc-mp-t">50 / 50</span></div>
+          <div class="hc-xp"><i id="hc-xp"></i></div>
+        </div>
+      </div>
+      <div class="chip region">
+        <div class="rn" id="region">Vila de Ponte Velha</div>
+        <div class="stat">
+          <span title="Abates"><svg class="i" data-ic="skull" style="color:var(--bad)"></svg><b id="h-kills">0</b></span>
+          <span title="Ataque"><svg class="i" data-ic="sword" style="color:var(--gold)"></svg><b id="h-atk">0</b></span>
+          <span title="Defesa"><svg class="i" data-ic="shield" style="color:var(--rare)"></svg><b id="h-def">0</b></span>
+        </div>
+      </div>
+      <div class="chip party" id="party" hidden></div>
+      <div class="chip quest-track" id="qtrack" hidden>
+        <div class="qx">!</div>
+        <div class="qt" id="qt-title"></div>
+        <div class="qo" id="qt-obj"></div>
+        <div class="qd" id="qt-dist"></div>
+      </div>
+    </div>
+    <div class="tc">
+      <div class="compass" id="compass"><div class="needle"></div></div>
+      <div class="compass-sub" id="compass-sub"></div>
+    </div>
+    <div class="tr">
+      <div class="chip clock">
+        <svg id="h-wicon" data-ic="sun"></svg>
+        <b id="h-time">08:00</b>
+        <span id="h-day">Dia 1</span>
+        <span class="gold"><svg class="i" data-ic="coin"></svg><b id="h-gold" style="color:var(--legend);font-family:var(--f-body);font-size:12px">0</b></span>
+      </div>
+      <div class="minimap" id="minimap"><canvas id="mini"></canvas><span class="mm-n">N</span></div>
+      <div class="menu-row">
+        <button class="chip mbtn" id="b-inv" type="button" aria-label="Inventário"><svg data-ic="bag"></svg><kbd>I</kbd><span class="dot" id="dot-inv" hidden></span></button>
+        <button class="chip mbtn" id="b-map" type="button" aria-label="Mapa"><svg data-ic="map"></svg><kbd>M</kbd></button>
+        <button class="chip mbtn" id="b-jour" type="button" aria-label="Diário"><svg data-ic="book"></svg><kbd>J</kbd><span class="dot" id="dot-jour" hidden></span></button>
+        <button class="chip mbtn" id="b-coop" type="button" aria-label="Multijogador"><svg data-ic="user"></svg><kbd>K</kbd></button>
+        <button class="chip mbtn" id="b-menu" type="button" aria-label="Menu"><svg data-ic="gear"></svg><kbd>Esc</kbd><span class="dot" id="dot-pts" hidden></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="floaters"></div>
+  <div id="toasts"></div>
+  <div id="discover-slot"></div>
+
+  <div class="chip prompt" id="prompt" hidden>
+    <div class="pt" id="prompt-title"></div>
+    <div class="pc" id="prompt-cmp"></div>
+    <div class="ps" id="prompt-sub"></div>
+  </div>
+
+  <div class="subtitle" id="subtitle" hidden>
+    <div class="who" id="sub-who"></div>
+    <div class="say" id="sub-say"></div>
+  </div>
+
+  <div class="boss" id="boss" hidden>
+    <div class="boss-name"><span id="boss-name"></span><small id="boss-tag"></small></div>
+    <div class="bar"><i class="ghost" id="boss-ghost" style="background:var(--ghost);opacity:.5"></i><i class="fill" id="boss-fill"></i></div>
+  </div>
+
+  <div class="chip fish" id="fish" hidden>
+    <div class="ft" id="fish-t">Algo mordeu a isca</div>
+    <div class="track"><div class="zone" id="fish-zone"></div><div class="mark" id="fish-mark"></div></div>
+    <div class="fs" id="fish-s">Puxe quando a marca estiver na faixa verde</div>
+    <button type="button" id="fish-btn">Puxar</button>
+  </div>
+
+  <div class="vitals">
+    <div class="lvl-row"><span id="h-lvl">Nível 1</span><span class="pts" id="h-pts"></span><div class="xp"><i id="h-xp"></i></div></div>
+    <div class="bar hp" id="hp-wrap"><i class="ghost" id="hp-ghost"></i><i class="fill" id="hp-bar"></i><span class="num" id="hp-text"></span></div>
+    <div class="bar st" id="st-wrap"><i class="fill" id="st-bar"></i></div>
+    <div class="bar mp" id="mp-wrap"><i class="fill" id="mp-bar"></i></div>
+    <div class="needs">
+      <div class="need" id="n-food" title="Fome"><svg data-ic="food"></svg><div class="nb"><i id="n-food-b"></i></div></div>
+      <div class="need thirst" id="n-water" title="Sede"><svg data-ic="drop"></svg><div class="nb"><i id="n-water-b"></i></div></div>
+      <div class="need" id="n-weight" title="Peso"><svg data-ic="weight"></svg><span id="n-weight-t"></span></div>
+    </div>
+    <div class="quick">
+      <div class="slot-ico" id="q-weapon" title="Arma"></div>
+      <div class="slot-ico" id="q-off" title="Mão esquerda"></div>
+      <div class="slot-ico" id="q-ammo" title="Munição"><svg data-ic="arrow"></svg><span class="cnt" id="q-ammo-c">0</span></div>
+      <div class="slot-ico" id="q-ability" title="Habilidade de classe"><kbd>F</kbd><svg data-ic="spark"></svg><div class="cd" id="q-ability-cd"></div></div>
+      <div class="slot-ico" id="q-potion" title="Poção" style="--rc:#d2463c"><kbd>R</kbd><svg data-ic="potion"></svg><span class="cnt" id="q-potion-c">0</span></div>
+      <div class="buffs" id="buffs"></div>
+    </div>
+  </div>
+
+  <div id="touch" hidden>
+    <div class="stick move" id="stick-move"><div class="knob"></div></div>
+    <div class="stick look" id="stick-look"><span class="tag">Câmera</span><div class="knob"></div></div>
+    <button class="act" id="t-interact" type="button" hidden aria-label="Interagir"><svg data-ic="hand"></svg></button>
+    <button class="act" id="t-potion" type="button" aria-label="Poção"><svg data-ic="potion"></svg><span class="cnt" id="t-potion-c">0</span></button>
+    <button class="act" id="t-ability" type="button" aria-label="Habilidade"><svg data-ic="spark"></svg><span class="cdm" id="t-ability-cd"></span><span class="lb">Habilidade</span></button>
+    <button class="act" id="t-dodge" type="button" aria-label="Esquivar"><svg data-ic="dash"></svg><span class="lb">Esquiva</span></button>
+    <button class="act" id="t-jump" type="button" aria-label="Pular"><svg data-ic="jump"></svg><span class="lb">Pular</span></button>
+    <button class="act" id="t-block" type="button" aria-label="Defender"><svg data-ic="shield"></svg><span class="lb">Defesa</span></button>
+    <button class="act" id="t-attack" type="button" aria-label="Atacar"><svg data-ic="sword"></svg><span class="lb">Toque · segure</span></button>
+    <button class="act left" id="t-crouch" type="button" aria-label="Agachar"><svg data-ic="crouch"></svg><span class="lb">Agachar</span></button>
+    <button class="act left" id="t-run" type="button" aria-label="Correr"><svg data-ic="run"></svg><span class="lb">Correr</span></button>
+  </div>
+</div>
+
+<div class="dialog" id="dialog" hidden>
+  <div class="dlg" role="dialog" aria-live="polite">
+    <div class="dlg-head"><div><div class="dlg-name" id="dlg-name"></div><div class="dlg-role" id="dlg-role"></div></div><div class="dlg-rep" id="dlg-rep"></div></div>
+    <div class="dlg-text" id="dlg-text"></div>
+    <div class="dlg-opts" id="dlg-opts"></div>
+  </div>
+</div>
+
+<div class="screen" id="menu" hidden>
+  <div class="panel">
+    <header class="p-head">
+      <div class="who">
+        <div class="crest"><svg id="m-crest" data-ic="sword"></svg></div>
+        <div style="min-width:0"><div class="nm" id="m-name"></div><div class="sub" id="m-sub"></div><div class="xpline"><i id="m-xp"></i></div></div>
+      </div>
+      <div class="p-cur"><span class="hide-m">Ataque <b id="m-atk">0</b></span><span class="hide-m">Defesa <b id="m-def">0</b></span><span class="g"><svg class="i" data-ic="coin"></svg><b id="m-gold">0</b></span></div>
+      <button class="x" id="m-close" type="button" aria-label="Fechar">×</button>
+    </header>
+    <nav class="tabs" id="m-tabs">
+      <button class="tab on" data-tab="inv" type="button">Inventário</button>
+      <button class="tab" data-tab="char" type="button">Personagem<span class="dot" id="tdot-char" hidden></span></button>
+      <button class="tab" data-tab="skills" type="button">Habilidades<span class="dot" id="tdot-skills" hidden></span></button>
+      <button class="tab" data-tab="map" type="button">Mapa</button>
+      <button class="tab" data-tab="journal" type="button">Diário</button>
+      <button class="tab" data-tab="settings" type="button">Ajustes</button>
+    </nav>
+    <div class="p-body">
+      <section class="view" id="v-inv">
+        <div class="inv-grid" id="inv-grid">
+          <div class="col"><h3>Equipado</h3><div class="eq-list" id="eq-list"></div><div class="weight" id="weight"></div></div>
+          <div class="col"><h3>Bolsa</h3>
+            <div class="filters" id="filters">
+              <button class="flt on" data-f="all" type="button">Todos</button>
+              <button class="flt" data-f="weapon" type="button">Armas</button>
+              <button class="flt" data-f="armor" type="button">Armaduras</button>
+              <button class="flt" data-f="consumable" type="button">Consumíveis</button>
+              <button class="flt" data-f="material" type="button">Materiais</button>
+              <button class="flt" data-f="misc" type="button">Itens raros</button>
+            </div>
+            <div class="grid" id="grid"></div>
+          </div>
+          <div class="col sheet" id="detail"></div>
+        </div>
+      </section>
+      <section class="view" id="v-char" hidden></section>
+      <section class="view" id="v-skills" hidden></section>
+      <section class="view" id="v-map" hidden>
+        <div class="map-wrap">
+          <div class="map-stage" id="map-stage"><canvas id="map-canvas"></canvas>
+            <div class="map-ctrl"><button type="button" id="map-in" aria-label="Aproximar">+</button><button type="button" id="map-out" aria-label="Afastar">−</button><button type="button" id="map-me" aria-label="Centralizar">◎</button></div>
+          </div>
+          <div class="map-side" id="map-side"></div>
+        </div>
+      </section>
+      <section class="view" id="v-journal" hidden><div class="journal"><div class="j-list" id="j-list"></div><div class="j-detail" id="j-detail"></div></div></section>
+      <section class="view" id="v-settings" hidden></section>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="trade" hidden>
+  <div class="panel">
+    <header class="p-head">
+      <div class="who"><div class="crest"><svg id="tr-crest" data-ic="coin"></svg></div><div style="min-width:0"><div class="nm" id="tr-name"></div><div class="sub" id="tr-sub"></div></div></div>
+      <div class="p-cur"><span class="g"><svg class="i" data-ic="coin"></svg><b id="tr-gold">0</b></span></div>
+      <button class="x" id="tr-close" type="button" aria-label="Fechar">×</button>
+    </header>
+    <nav class="tabs" id="tr-tabs"></nav>
+    <div class="p-body"><div class="trade" id="trade-body"><div class="t-list" id="tr-list"></div><div class="t-side sheet" id="tr-side"></div></div></div>
+  </div>
+</div>
+
+<div class="overlay" id="title">
+  <div class="title-card" id="title-main">
+    <div class="eyebrow">RPG medieval em primeira pessoa</div>
+    <h1>Caminho da Fortaleza</h1>
+    <div class="rule"></div>
+    <p>Um dragão desperta na Fortaleza Sombria e as estradas do vale ficam vermelhas. Escolha quem você é, ajude a Vila de Ponte Velha e decida o destino do Coração Sombrio.</p>
+    <div class="loading" id="loading">Preparando o mundo<div class="lb"><i id="load-bar" style="transform:scaleX(0)"></i></div></div>
+    <div class="menu-btns" id="title-btns" hidden>
+      <button class="btn" id="btn-continue" type="button" hidden>Continuar</button>
+      <div class="save-info" id="save-info"></div>
+      <button class="btn ghost" id="btn-new" type="button">Novo jogo</button>
+      <button class="btn ghost" id="btn-coop" type="button">Multijogador</button>
+      <button class="btn ghost sm" id="btn-settings" type="button">Ajustes</button>
+    </div>
+    <div id="title-controls"></div>
+  </div>
+  <div class="classes" id="class-select" hidden>
+    <div class="eyebrow" style="text-align:center">Novo jogo</div>
+    <h2>Escolha sua classe</h2>
+    <div class="hero-stage">
+      <div class="hs-view"><canvas id="cls-preview"></canvas><div class="hs-hint">Arraste para girar</div></div>
+      <div class="hs-info">
+        <div class="hs-cls" id="hs-cls"></div>
+        <div class="hs-name" id="hs-name"></div>
+        <div class="hs-sub" id="hs-sub"></div>
+        <div class="hs-pass" id="hs-pass"></div>
+        <div class="hs-lbl">Visual</div>
+        <div class="hs-models" id="hs-models"></div>
+      </div>
+    </div>
+    <div class="class-grid" id="class-grid"></div>
+    <div class="name-row"><input id="hero-name" maxlength="18" placeholder="Nome do herói" value="Vitor"><button class="btn" id="btn-start" type="button">Começar jornada</button><button class="btn ghost sm" id="btn-back" type="button">Voltar</button></div>
+  </div>
+</div>
+
+<div class="overlay coop" id="coop" hidden>
+  <div class="title-card coop-card">
+    <div class="eyebrow">Até 4 jogadores</div>
+    <h2>Multijogador cooperativo</h2>
+    <p class="coop-p">Um jogador cria a sala e passa o código. Os outros entram com o código, pela internet ou no mesmo Wi-Fi. Os inimigos perto do anfitrião são compartilhados; cada um mantém o próprio inventário e as próprias missões.</p>
+    <label class="coop-l">Seu nome<input id="coop-name" maxlength="16" placeholder="Nome na sala"></label>
+    <div id="coop-off">
+      <button class="btn" id="coop-host" type="button">Criar sala</button>
+      <div class="coop-or">ou</div>
+      <div class="coop-join"><input id="coop-input" maxlength="9" placeholder="FORT-XXXX" autocapitalize="characters"><button class="btn ghost" id="coop-join" type="button">Entrar</button></div>
+    </div>
+    <div id="coop-on" hidden>
+      <div class="coop-role" id="coop-role"></div>
+      <div class="coop-code"><b id="coop-code"></b><button class="btn ghost sm" id="coop-copy" type="button">Copiar</button><button class="btn ghost sm" id="coop-share" type="button">Enviar</button></div>
+      <div class="coop-list" id="coop-list"></div>
+      <button class="btn ghost sm" id="coop-leave" type="button">Sair da sala</button>
+    </div>
+    <div class="coop-status" id="coop-status"></div>
+    <button class="btn ghost sm" id="coop-close" type="button">Fechar</button>
+  </div>
+</div>
+
+<div class="overlay" id="endscreen" hidden>
+  <div class="title-card">
+    <div class="eyebrow" id="end-eye"></div>
+    <h1 id="end-title"></h1>
+    <div class="rule"></div>
+    <p id="end-desc"></p>
+    <div id="end-extra"></div>
+    <div class="menu-btns" id="end-btns"></div>
+  </div>
+</div>
+
+<script src="libs/three.min.js"></script>
+<script src="libs/Tone.js"></script>
+<script src="libs/GLTFLoader.js"></script>
+<script src="libs/SkeletonUtils.js"></script>
+<script src="libs/DRACOLoader.js"></script>
+<script src="libs/meshopt_decoder.js"></script>
+<script src="assets.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>

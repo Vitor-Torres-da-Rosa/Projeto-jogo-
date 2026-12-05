@@ -1,0 +1,4 @@
+{
+  "soldado":   {"altura": 1.9,  "giro": -90},
+  "cavaleiro": {"altura": 2.05, "giro": -90, "rigido": true}
+}

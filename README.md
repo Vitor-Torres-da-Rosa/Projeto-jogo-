@@ -41,6 +41,12 @@ No jogo, em **Extras → Pacotes extras** (ou Ajustes), aparecem os arquivos com
 Não precisa de APK novo: o que for colocado lá aparece sozinho no jogo.
 Use nomes sem acento (`bau.glb`, `carroca.glb`). As texturas são reduzidas ao abrir (2K por padrão), sem mexer no arquivo.
 
+**Limite de peso:** o celular não abre modelos com milhões de triângulos (o Meshy exporta até 5 milhões por padrão).
+O jogo recusa qualquer modelo acima de **600 mil triângulos** e mostra o aviso em Ajustes → Modelos 3D.
+Ao exportar do Meshy, escolha baixa contagem de polígonos (heróis e inimigos: 20 a 50 mil; cenário: 2 a 20 mil) e textura 2K.
+Os 34 arquivos de cenário do pacote já vêm otimizados dentro do app (`jogo/modelos/`), e esses têm prioridade sobre o pacote.
+Se o app fechar durante o carregamento, na abertura seguinte ele entra em **modo seguro** (sem pacotes nem importados).
+
 Se um modelo ficar grande, pequeno ou virado de lado, ajuste em `jogo/modelos/ajustes.json`:
 
 ```json

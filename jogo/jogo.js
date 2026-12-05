@@ -1726,7 +1726,10 @@ const VEGM = {
   // lê os .glb de vegetação antes de montar o mundo (geo() precisa deles na hora)
   async loadGLB(){
     const names=new Set(); for(const vs of Object.values(this.KINDS)) for(const v of vs) names.add(v[0]); for(const v of this.DECOR) names.add(v[0]);
-    await Promise.all([...names].filter(n=>ASSETS.isModel(n)).map(n=>this.readGLB(n).catch(err=>{ console.error('vegetação',n,err); ASSETS.errors[n]=String(err&&err.message||err).slice(0,80); })));
+    // um de cada vez: abrir vários juntos estoura a memória do celular
+    for(const n of [...names].filter(n=>ASSETS.isModel(n))){
+      try{ await this.readGLB(n); }catch(err){ console.error('vegetação',n,err); ASSETS.errors[n]=String(err&&err.message||err).slice(0,80); }
+      await new Promise(r=>setTimeout(r,0)); }
   },
   async readGLB(name){
     const buf=await ASSETS.buffer(name); const gltf=await new Promise((res,rej)=>MODELS.loader().parse(buf,'',res,rej));
@@ -4464,7 +4467,11 @@ async function boot(){
   extraWorld(); defineGroups(); try{ LIFE.init(); }catch(e){ console.error('vida',e); } try{ HORSE.init(); }catch(e){ console.error('cavalo',e); } try{ METEOR.init(); }catch(e){ console.error('meteoro',e); } try{ MODELS.loadAll(); }catch(e){ console.error('modelos',e); } shopInit(); initParticles(); spawnNPCs(); initViewmodel(); initLights(); initCompass();
   for(const s of SKY.clouds) s.visible=true;
   G.hour=17.2; WORLD.ready=true; lbl.hidden=true; $('title-btns').hidden=false;
-  window.__ready=true;
+  window.__ready=true; try{ localStorage.removeItem('cdf_boot'); }catch(e){}
+  if(ASSETS.seguro){ const d=document.createElement('div'); d.setAttribute('role','alert');
+    d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;max-width:min(560px,92vw);padding:10px 14px;background:rgba(20,12,8,.95);border:1px solid #c9a050;color:#f1e6cf;font:13px Inter,system-ui,sans-serif;border-radius:4px;text-align:center';
+    d.textContent='O jogo fechou no último carregamento, então abriu em modo seguro (sem pacotes extras e modelos importados). Na próxima vez abre normal.';
+    document.body.appendChild(d); setTimeout(()=>d.remove(),12000); }
   if(store.get('cdf_autoload',0)){ store.del('cdf_autoload'); if(saveInfo()) startLoaded(); }
 }
 requestAnimationFrame(frame);
@@ -5111,8 +5118,21 @@ const MODELS = {
     try{ if(typeof MeshoptDecoder!=='undefined') l.setMeshoptDecoder(MeshoptDecoder); }catch(e){ console.warn('meshopt',e); }
     // texturas maiores que o limite escolhido (Pacotes extras) são reduzidas ao abrir: o arquivo fica intacto
     const parse=l.parse.bind(l);
-    l.parse=(buf,path,ok,err)=>parse(buf,path,g=>{ try{ MODELS.limitTex(g.scene||(g.scenes&&g.scenes[0])); }catch(e){ console.warn('textura',e); } ok(g); },err);
+    l.parse=(buf,path,ok,err)=>{
+      // modelos pesados demais (milhões de triângulos) fecham o app no celular: recusa antes de abrir
+      const tri=MODELS.contaTri(buf), lim=MODELS.LIMITE_TRI;
+      if(tri>lim){ const e=new Error('pesado demais: '+(tri/1e6).toFixed(1).replace('.',',')+' mi de triângulos (máx. '+Math.round(lim/1000)+' mil)'); setTimeout(()=>err&&err(e),0); return; }
+      return parse(buf,path,g=>{ try{ MODELS.limitTex(g.scene||(g.scenes&&g.scenes[0])); }catch(e){ console.warn('textura',e); } ok(g); },err); };
     return this._ld=l;
+  },
+  LIMITE_TRI: 600000,
+  // conta os triângulos lendo só o cabeçalho JSON do .glb (sem abrir a malha)
+  contaTri(buf){
+    try{ const dv=new DataView(buf); if(dv.getUint32(0,true)!==0x46546C67) return 0;
+      const len=dv.getUint32(12,true); const j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,len)));
+      let t=0; for(const m of j.meshes||[]) for(const p of m.primitives||[]){ if(p.mode!==undefined && p.mode!==4) continue;
+        const a=j.accessors[p.indices!==undefined?p.indices:p.attributes.POSITION]; t+=a?a.count/3:0; }
+      return t; }catch(e){ return 0; }
   },
   limitTex(root){
     let max=+store.get('cdf_tex_max',2048); const gpu=(typeof renderer!=='undefined'&&renderer.capabilities&&renderer.capabilities.maxTextureSize)||4096;

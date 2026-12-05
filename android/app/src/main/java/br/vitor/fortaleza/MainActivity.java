@@ -31,6 +31,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.RenderProcessGoneDetail;
 
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
@@ -81,6 +82,15 @@ public class MainActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 return arquivos.shouldInterceptRequest(req.getUrl());
             }
+
+            // se a página estourar a memória, reabre o jogo em vez de fechar o app
+            // (o jogo percebe e abre em modo seguro, sem os pacotes extras)
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                try { if (web != null) { ((android.view.ViewGroup) web.getParent()).removeView(web); web.destroy(); web = null; } } catch (Exception e) { }
+                recreate();
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             // botão "Importar arquivos" do jogo: abre o seletor de arquivos do Android
@@ -104,8 +114,7 @@ public class MainActivity extends Activity {
 
         setContentView(web);
         telaCheia();
-        if (salvo != null) web.restoreState(salvo);
-        else web.loadUrl(INICIO);
+        if (salvo == null || web.restoreState(salvo) == null) web.loadUrl(INICIO);
     }
 
     @Override
@@ -150,19 +159,20 @@ public class MainActivity extends Activity {
     // botão voltar do Android = tecla Esc do jogo (abre/fecha o menu)
     @Override
     public void onBackPressed() {
+        if (web == null) return;
         web.evaluateJavascript("(function(){var o={key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true};"
                 + "window.dispatchEvent(new KeyboardEvent('keydown',o));"
                 + "setTimeout(function(){window.dispatchEvent(new KeyboardEvent('keyup',o));},60);})()", null);
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
+    protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); if (web != null) web.saveState(b); }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); }
+    protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); telaCheia(); }
+    protected void onResume() { super.onResume(); if (web != null) web.onResume(); telaCheia(); }
 
     @Override
     protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }

@@ -48,13 +48,16 @@ const ASSETS = {
         if(this.files[k] && /\.glb$/i.test(this.files[k]) && !/\.glb$/i.test(f)) continue;
         this.files[k]=folder+'/'+f; } }
     }catch(e){ console.warn('arquivos.json não encontrado', e); }
-    // pacotes extras baixados no celular (app Android): entram no lugar dos básicos
-    try{ if(typeof AppPacote!=='undefined') for(const f of JSON.parse(AppPacote.lista())){ const ext=f.nome.split('.').pop();
+    // se o app fechou no meio do carregamento passado, abre em modo seguro (sem pacotes nem importados)
+    try{ this.seguro=localStorage.getItem('cdf_boot')==='1'; localStorage.setItem('cdf_boot','1'); }catch(e){}
+    // pacotes extras baixados no celular (app Android): entram no lugar dos básicos,
+    // menos os modelos que já vêm otimizados no app (os do pacote são pesados demais para abrir no celular)
+    try{ if(!this.seguro && typeof AppPacote!=='undefined') for(const f of JSON.parse(AppPacote.lista())){ const ext=f.nome.split('.').pop();
       const folder=ext==='mp3'?'musica':ext==='glb'?'modelos':'texturas', k=this.key(folder,f.nome);
-      if(this.files[k] && /\.glb$/i.test(this.files[k]) && ext!=='glb' && !this.pack[k]) continue;
+      if(this.files[k] && /\.glb$/i.test(this.files[k]) && !this.pack[k]) continue;
       this.files[k]='pacote/'+f.nome; this.pack[k]=f.bytes; } }catch(e){ console.warn('pacotes extras', e); }
     try{ const r=await fetch('modelos/ajustes.json',{cache:'no-store'}); if(r.ok) Object.assign(this.adjust, await r.json()); }catch(e){}
-    try{ await this.loadLocal(); }catch(e){ console.warn('arquivos do aparelho', e); }
+    if(!this.seguro){ try{ await this.loadLocal(); }catch(e){ console.warn('arquivos do aparelho', e); } }
     // a vegetação é lida na hora pelo jogo: já deixa os bytes prontos
     const pre=Object.keys(Object.assign({},this.files,this.local)).filter(n=>n.startsWith('veg_') && !n.endsWith('_tex'));
     await Promise.all(pre.map(n=>this.buffer(n).then(b=>{ this.bytes[n]=new Uint8Array(b); }).catch(e=>console.warn('arquivo',n,e))));

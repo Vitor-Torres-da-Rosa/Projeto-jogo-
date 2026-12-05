@@ -166,8 +166,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
 
-    /** Chamado pelo jogo: AppAndroid.orientacao("retrato") ou ("paisagem"). */
+    /** Chamado pelo jogo: AppAndroid.orientacao("retrato") ou ("paisagem") e AppAndroid.sair(). */
     private class Ponte {
+        @JavascriptInterface
+        public void sair() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { finishAndRemoveTask(); }
+            });
+        }
+
         @JavascriptInterface
         public void orientacao(final String modo) {
             runOnUiThread(new Runnable() {

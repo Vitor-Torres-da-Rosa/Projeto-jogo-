@@ -1,0 +1,95 @@
+/* =====================================================================
+   HUD NO ESTILO DO ESBOÇO: molduras escuras com borda dourada dupla,
+   retrato com nível, barras HP/MP rotuladas, minimapa com pontos
+   cardeais e nome da região, botões redondos, barra de habilidades
+   no centro e chat com abas (Geral, Grupo, Sistema).
+   ===================================================================== */
+:root{
+  --e-ouro:#c9a050; --e-ouro2:#f1d38e; --e-ouro3:#7a5a28; --e-verm:#8f1d15; --e-fundo:rgba(16,11,8,.9); --e-fundo2:rgba(30,21,14,.92);
+}
+.e-moldura,#hud .chip,#skillbar,#chat{background:linear-gradient(180deg,var(--e-fundo2),var(--e-fundo));border:1px solid var(--e-ouro3);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.85),inset 0 0 0 2px rgba(241,211,142,.16),0 4px 14px rgba(0,0,0,.55);border-radius:3px;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---- retrato e barras ---- */
+#hud .hc-portrait{border:0;box-shadow:0 0 0 2px #2a1d10,0 0 0 4px var(--e-ouro),0 0 0 5px #3a2814,0 0 14px 4px rgba(0,0,0,.7);background:radial-gradient(circle at 50% 35%,#4a2a20,#120a08 75%)}
+#hud .hero-card{position:relative}
+#hud .hc-badge{position:absolute;left:54px;top:54px;min-width:26px;height:26px;padding:0 4px;border-radius:50%;display:grid;place-items:center;z-index:3;
+  font:700 12px var(--f-display);color:#fff3d6;background:radial-gradient(circle at 40% 35%,#c23a2a,#5e0f0a);box-shadow:0 0 0 2px #1a0f08,0 0 0 3px var(--e-ouro),0 2px 6px #000}
+#hud .hc-lvl{font-size:15px;color:var(--e-ouro2);letter-spacing:.04em;align-items:center}
+#hud .hc-nome{font:600 12px var(--f-body);color:#d9ccb0;letter-spacing:.02em;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud .hc-main{padding:6px 12px 7px 10px;background:linear-gradient(90deg,rgba(16,11,8,.88),rgba(16,11,8,.7) 80%,transparent);border-top:1px solid var(--e-ouro3);border-bottom:1px solid var(--e-ouro3)}
+#hud .hc-bar{height:18px}
+#hud .hc-bar.mp{height:16px;width:92%}
+#hud .hc-bar::before{border-color:rgba(201,160,80,.75)}
+#hud .hc-bar span{justify-items:end;padding-right:16px;font-size:11px}
+#hud .hc-tag{position:absolute;left:7px;top:50%;transform:translateY(-50%);z-index:5;font:700 10px var(--f-display);letter-spacing:.08em;color:#fff2d8;text-shadow:0 1px 2px #000,0 0 3px #000}
+#hud .hc-xp{height:4px;box-shadow:0 0 0 1px rgba(201,160,80,.35)}
+
+/* ---- região, relógio e minimapa ---- */
+#hud .mm-reg{justify-self:end;width:200px;text-align:center;padding:4px 8px;font:700 13px var(--f-display);letter-spacing:.03em;font-size:12px;color:var(--e-ouro2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000;
+  background:linear-gradient(90deg,transparent,rgba(16,11,8,.9) 15%,rgba(16,11,8,.9) 85%,transparent);border-top:1px solid var(--e-ouro3);border-bottom:1px solid var(--e-ouro3)}
+#hud .minimap{box-shadow:0 0 0 3px #1a120a,0 0 0 5px var(--e-ouro),0 0 0 7px #2a1d10,0 0 0 8px var(--e-ouro3),0 6px 18px rgba(0,0,0,.7);margin:6px 6px 8px 0}
+#hud .minimap::after{display:none}
+#hud .mm-n,#hud .mm-c{position:absolute;z-index:3;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;font:700 11px var(--f-display);color:#f6e7c4;
+  background:radial-gradient(circle,#3a2614,#120a06);box-shadow:0 0 0 1px var(--e-ouro);text-shadow:none}
+#hud .mm-n{left:50%;top:-11px;transform:translateX(-50%);color:#ffd27a}
+#hud .mm-c.s{left:50%;bottom:-11px;transform:translateX(-50%)}
+#hud .mm-c.l{right:-11px;top:50%;transform:translateY(-50%)}
+#hud .mm-c.o{left:-11px;top:50%;transform:translateY(-50%)}
+#hud .clock b{color:var(--e-ouro2)}
+
+/* ---- botões do menu: redondos ---- */
+#hud .mbtn{border-radius:50%;width:42px;height:42px;color:var(--e-ouro2);background:radial-gradient(circle at 50% 35%,#3a2818,#120c08 75%);
+  border:0;box-shadow:0 0 0 2px #1a120a,0 0 0 3px var(--e-ouro),0 3px 8px rgba(0,0,0,.7)}
+#hud .mbtn:active{transform:scale(.94)}
+#hud .mbtn kbd{bottom:-11px}
+@media (min-height:640px){
+  body:not(.touch) #hud .menu-row{flex-direction:column;gap:12px;position:absolute;right:2px;top:calc(100% + 8px)}
+  body:not(.touch) #hud .tr{position:relative}
+  body:not(.touch) #hud .mbtn kbd{bottom:auto;top:50%;left:auto;right:calc(100% + 6px);transform:translateY(-50%)}
+}
+
+/* ---- barra de habilidades (centro, embaixo) ---- */
+#skillbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:8px 12px 7px;display:flex;align-items:center;gap:8px;pointer-events:none}
+#skillbar::before,#skillbar::after{content:"";position:absolute;top:50%;width:10px;height:10px;background:var(--e-ouro);transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 2px #1a120a}
+#skillbar::before{left:-6px}#skillbar::after{right:-6px}
+#skillbar .quick{margin:0;flex-wrap:nowrap;align-items:center;gap:7px}
+#skillbar .slot-ico{width:46px;height:46px;border-radius:4px;border:1px solid var(--e-ouro3);border-bottom:2px solid var(--rc,var(--e-ouro3));
+  background:radial-gradient(circle at 50% 30%,rgba(70,48,28,.9),rgba(10,7,5,.95));box-shadow:inset 0 0 0 1px rgba(0,0,0,.8),inset 0 0 10px rgba(0,0,0,.8)}
+#skillbar .slot-ico svg{width:25px;height:25px}
+#skillbar .slot-ico kbd{top:2px;left:3px;transform:none;padding:0;background:none;border:0;font:700 10px var(--f-display);color:#f6e7c4;text-shadow:0 1px 2px #000}
+#skillbar .slot-ico .num{position:absolute;top:2px;left:4px;font:700 10px var(--f-display);color:#f6e7c4;text-shadow:0 1px 2px #000}
+#skillbar .buffs{display:flex;gap:4px}
+body.touch #skillbar{display:none}
+
+/* ---- chat ---- */
+#chat{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(86px + env(safe-area-inset-bottom,0px));width:min(360px,34vw);display:grid;grid-template-rows:auto 1fr auto;pointer-events:auto;font-size:12px;opacity:.92}
+#chat[hidden]{display:none}
+#chat .ch-tabs{display:flex;border-bottom:1px solid var(--e-ouro3);background:rgba(0,0,0,.35)}
+#chat .ch-tabs button{flex:1;padding:6px 4px;border:0;background:transparent;color:#a89878;font:700 11px var(--f-display);letter-spacing:.05em;cursor:pointer;border-bottom:2px solid transparent}
+#chat .ch-tabs button.on{color:var(--e-ouro2);border-bottom-color:var(--e-ouro);background:linear-gradient(180deg,transparent,rgba(201,160,80,.15))}
+#chat .ch-tabs .x{flex:none;width:30px;font-size:14px}
+#chat .ch-log{height:118px;overflow-y:auto;padding:5px 8px;display:flex;flex-direction:column;gap:2px;line-height:1.35;color:#e4d8be;overscroll-behavior:contain}
+#chat .ch-log div{word-break:break-word}
+#chat .ch-log b{font-weight:700}
+#chat .ch-sis b{color:var(--e-ouro)}
+#chat .ch-sis{color:#cbbf9f}
+#chat .ch-eu b{color:#7fd07a}
+#chat .ch-out b{color:#7fb0ff}
+#chat .ch-in{display:flex;border-top:1px solid var(--e-ouro3)}
+#chat .ch-in input{flex:1;min-width:0;padding:7px 8px;border:0;background:rgba(0,0,0,.45);color:#f1e6cf;font:13px var(--f-body);outline:none}
+#chat .ch-in input::placeholder{color:#8a7c62}
+#chat .ch-in button{padding:0 12px;border:0;border-left:1px solid var(--e-ouro3);background:rgba(201,160,80,.18);color:var(--e-ouro2);font:700 11px var(--f-display);cursor:pointer}
+#hud .mbtn .dot.chat{background:#7fb0ff;box-shadow:0 0 8px #7fb0ff}
+body.touch #chat{left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top,0px));bottom:auto;width:min(420px,70vw);z-index:30;opacity:1}
+body.touch #chat .ch-log{height:120px}
+
+/* ---- avisos (toasts) e rótulos ---- */
+#hud .toast{background:linear-gradient(90deg,rgba(16,11,8,.92),rgba(16,11,8,.75));border:1px solid var(--e-ouro3);border-left:3px solid var(--rc,var(--e-ouro))}
+#hud .quest-track{border-left:3px solid var(--e-verm)}
+#hud .quest-track .qt{color:var(--e-ouro2)}
+#hud .region .rn{color:var(--e-ouro2)}
+body.touch #hud .mm-reg{display:none}
+body.touch #hud .hc-badge{left:40px;top:40px;min-width:22px;height:22px;font-size:11px}
+@media (max-height:500px){ body.touch #hud .hc-badge{left:34px;top:34px} }

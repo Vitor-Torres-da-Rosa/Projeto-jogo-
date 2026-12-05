@@ -49,9 +49,9 @@ Se um modelo ficar grande, pequeno ou virado de lado, ajuste em `jogo/modelos/aj
 
 ## Tela inicial
 
-A arte fica em `jogo/imagens/tela_inicial.jpg` (em pé, 768 x 1376). Os botões são desenhados na própria arte;
-o jogo coloca áreas de toque por cima e anima brasas, raios, o fogo do dragão, o brilho do título e a fumaça.
-Para trocar a arte, mantenha os botões nos mesmos lugares. No celular, a tela inicial fica em pé e o jogo deitado.
+Menu deitado, como no esboço: título em `jogo/imagens/titulo.png` (recortado da arte), dragão e cavaleiro de
+`jogo/imagens/tela_inicial.jpg` à direita e os botões à esquerda (Jogar, Novo jogo, Multijogador, Configurações,
+Extras, Créditos, Sair). Efeitos: brasas, raios, fogo e rugido do dragão, brilho no título e no Jogar, fumaça.
 
 ## Pastas
 

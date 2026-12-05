@@ -93,3 +93,13 @@ body.touch #chat .ch-log{height:120px}
 body.touch #hud .mm-reg{display:none}
 body.touch #hud .hc-badge{left:40px;top:40px;min-width:22px;height:22px;font-size:11px}
 @media (max-height:500px){ body.touch #hud .hc-badge{left:34px;top:34px} }
+
+/* ---- o jogo é sempre deitado: em pé aparece o aviso para girar ---- */
+#gire{display:none}
+@media (orientation:portrait) and (max-width:1000px){
+  #gire{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;align-content:center;gap:18px;background:radial-gradient(ellipse at 50% 40%,#2a1810,#060505 70%);color:#f0cf86;font:700 20px Cinzel,serif;letter-spacing:.06em;text-align:center;padding:24px}
+  #gire i{width:58px;height:96px;border:3px solid #c9a050;border-radius:12px;position:relative;animation:gireAnim 2.2s ease-in-out infinite}
+  #gire i::after{content:"";position:absolute;left:50%;bottom:6px;width:10px;height:3px;margin-left:-5px;border-radius:2px;background:#c9a050}
+  #gire small{font:500 13px Inter,system-ui,sans-serif;color:#b9ab90;letter-spacing:0}
+}
+@keyframes gireAnim{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}

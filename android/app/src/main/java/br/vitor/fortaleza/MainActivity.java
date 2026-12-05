@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle salvo) {
         super.onCreate(salvo);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
         final WebViewAssetLoader arquivos = new WebViewAssetLoader.Builder()
                 .addPathHandler("/pacote/", new WebViewAssetLoader.InternalStoragePathHandler(this, pastaPacote()))
@@ -181,9 +182,8 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    setRequestedOrientation("retrato".equals(modo)
-                            ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                            : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                    // o jogo é sempre deitado (o pedido de "retrato" é ignorado)
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 }
             });
         }

@@ -1,0 +1,150 @@
+/* =====================================================================
+   ESCOLHA DE CLASSE NO ESTILO DO ESBOÇO
+   Passo 1: heróis em pedestais lado a lado. O escolhido aparece em 3D
+            (girando, com brilho e brasas); os outros, como retrato.
+            Voltar → menu inicial. Selecionar → passo 2.
+   Passo 2: a tela que já existia (visual + nome + Começar jornada).
+            Voltar → passo 1.
+   ===================================================================== */
+(function(){
+  const $=id=>document.getElementById(id);
+  const sel=$('class-select'); if(!sel) return;
+  const CAM={fov:27, pos:[0,1.6,5.6], alvo:1.08};
+  const LEMA={ warrior:'Tanque e defensor. Protege seus aliados.', hunter:'Ataque à distância com precisão.', mage:'Fogo e poder arcano devastador.',
+    barbarian:'Fúria e dano bruto corpo a corpo.', rogue:'Furtivo, rápido e letal.', paladin:'Luz sagrada: cura e proteção.', arcanist:'Mestre do raio que drena vida.' };
+
+  const css=`
+#class-select.passo1>*:not(#esc){display:none!important}
+#class-select:not(.passo1)>#esc{display:none}
+#class-select .class-grid{display:none}
+#esc{position:fixed;inset:0;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;font-family:Cinzel,serif;color:#ead7a8;
+  background:radial-gradient(ellipse at 50% 35%,rgba(60,30,18,.55),transparent 60%),linear-gradient(180deg,rgba(6,5,4,.55),rgba(6,5,4,.92)),url(imagens/tela_inicial.jpg) 50% 30%/cover;
+  padding:max(8px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));animation:escFade .35s ease-out}
+#esc::before{content:"";position:absolute;inset:-40px;background:inherit;filter:blur(16px) brightness(.45);z-index:-1}
+#esc .esc-top{position:relative;justify-self:center;margin:2px 0 clamp(4px,1.5vh,12px);padding:clamp(6px,1.6vh,11px) clamp(34px,6vw,70px);font:900 clamp(16px,4.4vh,28px) Cinzel,serif;letter-spacing:.08em;color:#f6dfa6;text-shadow:0 2px 6px #000;text-transform:uppercase;
+  background:linear-gradient(180deg,#9c1d14,#5e0d08);clip-path:polygon(0 50%,16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%);filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))}
+#esc .esc-top::before{content:"";position:absolute;inset:0;clip-path:inherit;padding:2px;background:linear-gradient(90deg,#8a6630,#ffe1a0 50%,#8a6630);-webkit-mask:linear-gradient(#000,#000) content-box exclude,linear-gradient(#000,#000);mask:linear-gradient(#000,#000) content-box exclude,linear-gradient(#000,#000)}
+#esc .esc-fila{display:flex;gap:clamp(8px,1.4vw,16px);align-items:stretch;justify-content:safe center;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:6px 6px 10px;scrollbar-width:none;min-height:0}
+#esc .esc-fila::-webkit-scrollbar{display:none}
+#esc .esc-c{position:relative;flex:1 1 0;min-width:clamp(104px,13vw,120px);max-width:180px;scroll-snap-align:center;display:grid;grid-template-rows:minmax(0,1fr) auto;border:0;padding:0;background:none;cursor:pointer;color:inherit;font:inherit;text-align:center;transition:transform .25s,filter .25s;filter:brightness(.62) saturate(.8)}
+#esc .esc-c:hover{filter:brightness(.85)}
+#esc .esc-c.sel{filter:none;transform:translateY(-4px)}
+#esc .esc-fig{position:relative;min-height:0}
+#esc .esc-fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block}
+#esc .esc-viva{position:absolute;left:50%;bottom:0;width:min(100%,calc(var(--fh,9999px)*.8));aspect-ratio:.8;translate:-50% 0}
+#esc .esc-viva canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#esc .esc-c.sel .esc-fig img{visibility:hidden}
+#esc .esc-c.sel .esc-fig::before{content:"";position:absolute;left:5%;right:5%;top:0;bottom:-10%;background:radial-gradient(ellipse at 50% 70%,rgba(255,150,50,.45),rgba(255,110,30,.12) 45%,transparent 70%);animation:escLuz 2.4s ease-in-out infinite}
+#esc .esc-base{position:relative;margin-top:-6px;padding:clamp(16px,3.6vh,24px) 8px clamp(8px,1.8vh,12px);min-height:clamp(64px,19vh,118px);
+  background:linear-gradient(180deg,#3a3129 0%,#221c17 25%,#15110e 100%);border:1px solid #5b4630;box-shadow:inset 0 2px 0 rgba(255,220,160,.15),inset 0 0 18px rgba(0,0,0,.8),0 8px 16px rgba(0,0,0,.6);
+  clip-path:polygon(6% 0,94% 0,100% 12%,100% 100%,0 100%,0 12%)}
+#esc .esc-c.sel .esc-base{border-color:#d9a54a;box-shadow:inset 0 2px 0 rgba(255,220,160,.3),inset 0 0 18px rgba(0,0,0,.6),0 0 22px 4px rgba(255,130,40,.45)}
+#esc .esc-emb{position:absolute;left:50%;top:0;width:clamp(26px,6.5vh,38px);aspect-ratio:1;translate:-50% -55%;rotate:45deg;display:grid;place-items:center;background:radial-gradient(circle,#3a2716,#120b06);border:1px solid #c9a050;box-shadow:0 0 0 2px #120b06,0 4px 8px #000;z-index:2}
+#esc .esc-emb svg{width:62%;height:62%;rotate:-45deg;color:#e9c57a}
+#esc .esc-c.sel .esc-emb{border-color:#ffd27a;box-shadow:0 0 0 2px #120b06,0 0 14px 3px rgba(255,170,60,.8)}
+#esc .esc-n{font:700 clamp(10px,2.6vh,14px) Cinzel,serif;letter-spacing:.06em;color:#f1dcaa;text-transform:uppercase;line-height:1.15}
+#esc .esc-d{margin-top:4px;font:500 clamp(9px,2vh,11px)/1.3 Inter,system-ui,sans-serif;color:#c8b893}
+#esc .esc-base small{display:block;margin-top:4px;font:600 clamp(8px,1.8vh,10px) Inter,system-ui,sans-serif;color:#9a8a6c;letter-spacing:.04em}
+#esc .esc-pe{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;padding-top:clamp(4px,1.4vh,10px)}
+#esc .esc-voltar{position:absolute;left:0;display:flex;align-items:center;gap:8px;height:clamp(32px,8vh,42px);padding:0 22px 0 14px;border:0;cursor:pointer;color:#ead7a8;font:700 clamp(11px,2.5vh,14px) Cinzel,serif;letter-spacing:.08em;
+  background:linear-gradient(90deg,rgba(26,18,12,.95),rgba(26,18,12,.8));clip-path:polygon(14px 0,100% 0,calc(100% - 10px) 50%,100% 100%,14px 100%,0 50%)}
+#esc .esc-voltar svg{width:18px;height:18px}
+#esc .esc-ok{position:relative;height:clamp(40px,10.5vh,58px);min-width:clamp(180px,26vw,300px);padding:0 30px;border:0;cursor:pointer;font:900 clamp(15px,4vh,24px) Cinzel,serif;letter-spacing:.1em;color:#fff1cf;text-shadow:0 2px 6px rgba(0,0,0,.8);
+  background:linear-gradient(180deg,#b3261b,#7d1410 55%,#4e0a07);clip-path:polygon(0 50%,18px 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,18px 100%);filter:drop-shadow(0 0 12px rgba(255,90,20,.45))}
+#esc .esc-ok::before,#esc .esc-voltar::before{content:"";position:absolute;inset:0;clip-path:inherit;padding:2px;background:linear-gradient(90deg,#8a6630,#ffe1a0 50%,#8a6630);-webkit-mask:linear-gradient(#000,#000) content-box exclude,linear-gradient(#000,#000);mask:linear-gradient(#000,#000) content-box exclude,linear-gradient(#000,#000);pointer-events:none}
+#esc .esc-voltar::before{padding:1px}
+#esc .esc-ok:active,#esc .esc-voltar:active{transform:scale(.97);filter:brightness(1.3)}
+#esc canvas.esc-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#class-select:not(.passo1) h2{font-family:Cinzel,serif}
+@keyframes escFade{from{opacity:0}}
+@keyframes escLuz{0%,100%{opacity:.7}50%{opacity:1}}
+`;
+  const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
+
+  const esc=document.createElement('div'); esc.id='esc';
+  esc.innerHTML=`<div class="esc-top">Escolha sua classe</div><div class="esc-fila" id="esc-fila" role="listbox" aria-label="Classes"></div>
+    <div class="esc-pe"><button type="button" class="esc-voltar" id="esc-voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Voltar</button>
+    <button type="button" class="esc-ok" id="esc-ok">Selecionar</button></div><canvas class="esc-fx" id="esc-fx"></canvas>`;
+  sel.prepend(esc);
+  const fila=$('esc-fila');
+  const keys=()=>Object.keys(CLASSES);
+  fila.innerHTML=keys().map(k=>{ const C=CLASSES[k]; return `<button type="button" class="esc-c" data-k="${k}" role="option"><div class="esc-fig"><img alt=""></div>
+    <div class="esc-base"><span class="esc-emb">${typeof svg==='function'?svg(C.icon):''}</span><div class="esc-n">${C.name}</div><div class="esc-d">${LEMA[k]||''}</div><small>FOR ${C.attr.str} · AGI ${C.attr.agi} · INT ${C.attr.int}</small></div></button>`; }).join('');
+
+  /* ---------- retratos (mesmo palco 3D da prévia) ---------- */
+  function foto(k){
+    try{
+      if(!PREVIEW.init()) return null; const L=classLook(k, k===chosenClass?chosenModel:CLASS_MODELS[k][0].id); const rig=createHumanoid(L.look,1);
+      if(PREVIEW.rig) PREVIEW.rig.group.visible=false; PREVIEW.scene.add(rig.group); rig.group.rotation.y=.45;
+      try{ humanoidPose(rig,{phase:0,amp:0,dt:1/60,t:0}); }catch(e){}
+      const cam=new THREE.PerspectiveCamera(CAM.fov,.8,.1,50); cam.position.set(...CAM.pos); cam.lookAt(0,CAM.alvo,0);
+      PREVIEW.r.setSize(240,300,false); PREVIEW.r.render(PREVIEW.scene,cam); const url=PREVIEW.r.domElement.toDataURL('image/png');
+      PREVIEW.scene.remove(rig.group); if(PREVIEW.rig) PREVIEW.rig.group.visible=true; return url;
+    }catch(e){ console.warn('retrato',k,e); return null; }
+  }
+  function fotos(){ for(const k of keys()){ const u=foto(k); const im=fila.querySelector(`[data-k="${k}"] img`); if(u&&im) im.src=u; } }
+
+  /* ---------- prévia 3D dentro do cartão escolhido ---------- */
+  const tela=$('cls-preview'), casa=tela&&tela.parentElement;
+  const viva=document.createElement('div'); viva.className='esc-viva';
+  // câmera dos pedestais (a prévia do passo 2 usa a dela: fov 32, de (0,1.75,5.6) olhando 1.2)
+  function camPedestal(on){ try{ const c=PREVIEW.cam; if(!c) return; if(on){ c.fov=CAM.fov; c.position.set(...CAM.pos); c.lookAt(0,CAM.alvo,0); } else { c.fov=32; c.position.set(0,1.75,5.6); c.lookAt(0,1.2,0); } c.updateProjectionMatrix(); }catch(e){} }
+  function marca(k, rolar){
+    chosenClass=k; if(!CLASS_MODELS[k].find(m=>m.id===chosenModel)) chosenModel=CLASS_MODELS[k][0].id;
+    fila.querySelectorAll('.esc-c').forEach(c=>{ const s=c.dataset.k===k; c.classList.toggle('sel',s); c.setAttribute('aria-selected',s); });
+    const card=fila.querySelector(`[data-k="${k}"]`);
+    if(tela && card){ viva.appendChild(tela); const f=card.querySelector('.esc-fig'); f.appendChild(viva); viva.style.setProperty('--fh',f.clientHeight+'px'); }
+    document.querySelectorAll('#class-grid .class-card').forEach(x=>x.classList.toggle('sel',x.dataset.cls===k));
+    try{ PREVIEW.show(); }catch(e){}
+    if(rolar && card) card.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+  }
+  function passo1(){
+    sel.classList.add('passo1'); fotos(); camPedestal(true); marca(chosenClass,true); ultimo=performance.now(); if(!rodando){ rodando=true; requestAnimationFrame(loop); }
+  }
+  function passo2(){
+    sel.classList.remove('passo1'); camPedestal(false); if(tela && casa) casa.appendChild(tela);
+    const h=sel.querySelector('h2'); if(h) h.textContent='Criar personagem';
+    const ey=sel.querySelector('.eyebrow'); if(ey) ey.textContent=CLASSES[chosenClass].name;
+    try{ PREVIEW.show(); }catch(e){}
+  }
+  const somUI=()=>{ try{ if(AUDIO.ok) AUDIO.uiS(); }catch(e){} };
+
+  fila.addEventListener('click',e=>{ const c=e.target.closest('.esc-c'); if(!c) return; somUI(); if(c.classList.contains('sel')){ passo2(); return; } marca(c.dataset.k,true); });
+  $('esc-ok').addEventListener('click',()=>{ somUI(); passo2(); });
+  // Voltar: no passo 2 volta para os pedestais; no passo 1 vai para o menu inicial
+  const back=$('btn-back');
+  if(back) back.addEventListener('click',e=>{
+    if(!sel.classList.contains('passo1')){ e.stopImmediatePropagation(); passo1(); return; }
+    camPedestal(false); if(tela && casa) casa.appendChild(tela);
+  },true);
+  $('esc-voltar').addEventListener('click',()=>{ somUI(); if(back) back.click(); });
+
+  addEventListener('keydown',e=>{
+    if(sel.hidden || !sel.classList.contains('passo1') || e.target.tagName==='INPUT') return;
+    const ks=keys(), i=ks.indexOf(chosenClass);
+    if(e.key==='ArrowRight'){ marca(ks[(i+1)%ks.length],true); e.preventDefault(); }
+    if(e.key==='ArrowLeft'){ marca(ks[(i-1+ks.length)%ks.length],true); e.preventDefault(); }
+    if(e.key==='Enter'){ passo2(); e.preventDefault(); }
+    if(e.key==='Escape'){ $('esc-voltar').click(); }
+  });
+
+  // sempre que a escolha de classe abre, começa pelos pedestais
+  new MutationObserver(()=>{ if(!sel.hidden) passo1(); }).observe(sel,{attributes:true,attributeFilter:['hidden']});
+
+  /* ---------- brasas subindo no cartão escolhido ---------- */
+  const cv=$('esc-fx'), g=cv.getContext('2d'); const PS=[]; let rodando=false, ultimo=0;
+  function loop(now){
+    if(sel.hidden || !sel.classList.contains('passo1')){ rodando=false; g.clearRect(0,0,cv.width,cv.height); return; }
+    requestAnimationFrame(loop);
+    const dt=Math.min(.05,(now-ultimo)/1000); ultimo=now;
+    const dpr=Math.min(2,devicePixelRatio||1), w=Math.round(innerWidth*dpr), h=Math.round(innerHeight*dpr); if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
+    const c=fila.querySelector('.esc-c.sel'); const r=c&&c.getBoundingClientRect();
+    if(c){ const f=c.querySelector('.esc-fig'); if(f) viva.style.setProperty('--fh',f.clientHeight+'px'); }
+    if(r && Math.random()<dt*28) PS.push({x:r.left+Math.random()*r.width, y:r.bottom-r.height*.3*Math.random(), vy:-(20+Math.random()*50), l:0, m:1.5+Math.random()*2, s:.8+Math.random()*1.6, w:Math.random()*6});
+    g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,innerWidth,innerHeight); g.globalCompositeOperation='lighter';
+    for(let i=PS.length-1;i>=0;i--){ const p=PS[i]; p.l+=dt; if(p.l>p.m){ PS.splice(i,1); continue; } p.w+=dt*3; p.y+=p.vy*dt; p.x+=Math.sin(p.w)*12*dt;
+      const a=Math.sin(Math.PI*p.l/p.m); g.fillStyle=`rgba(255,150,50,${a*.3})`; g.beginPath(); g.arc(p.x,p.y,p.s*3,0,6.283); g.fill();
+      g.fillStyle=`rgba(255,220,150,${a})`; g.beginPath(); g.arc(p.x,p.y,p.s,0,6.283); g.fill(); }
+    g.globalCompositeOperation='source-over';
+  }
+})();

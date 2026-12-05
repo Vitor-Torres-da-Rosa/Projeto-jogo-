@@ -3798,7 +3798,7 @@ const UI = {
   open:false, dialogOpen:false, tab:'inv', tradeMode:null, shopId:null, sel:null, filter:'all', tradeTab:0, tradeSel:null,
   isOpen(){ return this.open || this.dialogOpen || !$('trade').hidden; },
   openMenu(tab){ if(!G.playing||P.dead) return; this.open=true; G.paused=true; $('menu').hidden=false; this.setTab(tab||this.tab); if(document.pointerLockElement) document.exitPointerLock(); INPUT.keys={}; P.blocking=false; P.charge=-1; AUDIO.uiS(); },
-  closeMenu(){ if(!this.open) return; this.open=false; $('menu').hidden=true; P.bag.forEach(b=>b.isNew=false); HUD.bagNew=false; this.sel=null; HUD.dirty=true; if(!this.isOpen()) { G.paused=false; this.relock(); } },
+  closeMenu(){ if(!this.open) return; this.open=false; $('menu').hidden=true; (P.bag||[]).forEach(b=>b.isNew=false); HUD.bagNew=false; this.sel=null; HUD.dirty=true; if(!this.isOpen()) { G.paused=false; this.relock(); } },
   setTab(t){ this.tab=t; document.querySelectorAll('#m-tabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t)); for(const v of ['inv','char','skills','map','journal','settings']) $('v-'+v).hidden=v!==t; if(t==='journal') HUD.jourNew=false; this.render(); },
   render(){ if(!this.open) return; this.renderHead(); ({inv:renderInv,char:renderChar,skills:renderSkills,map:renderMap,journal:renderJournal,settings:renderSettings})[this.tab](); },
   renderHead(){ setText('m-name',P.name+' · '+CLASSES[P.cls].name); setText('m-sub',`Nível ${P.level} · ${P.xp} / ${xpNeed(P.level)} XP`); $('m-xp').style.transform=`scaleX(${P.xp/xpNeed(P.level)})`; setText('m-atk',weaponDmg()); setText('m-def',P.S.def); setText('m-gold',fmt(P.gold)); setIcon($('m-crest'),CLASSES[P.cls].icon);

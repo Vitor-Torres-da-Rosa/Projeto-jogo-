@@ -38,6 +38,12 @@ Se um modelo ficar grande, pequeno ou virado de lado, ajuste em `jogo/modelos/aj
 { "orc": { "altura": 2.1, "giro": 90 } }
 ```
 
+## Tela inicial
+
+A arte fica em `jogo/imagens/tela_inicial.jpg` (em pé, 768 x 1376). Os botões são desenhados na própria arte;
+o jogo coloca áreas de toque por cima e anima brasas, raios, o fogo do dragão, o brilho do título e a fumaça.
+Para trocar a arte, mantenha os botões nos mesmos lugares. No celular, a tela inicial fica em pé e o jogo deitado.
+
 ## Pastas
 
 - `jogo/`: o jogo (index.html, jogo.js, jogo.css, assets.js) e os arquivos dele (`modelos/`, `texturas/`, `musica/`, `vegetacao/`, `libs/`, `fontes/`)

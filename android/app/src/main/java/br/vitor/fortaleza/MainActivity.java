@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,6 +12,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -55,6 +57,9 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         WebView.setWebContentsDebuggingEnabled(true);
+
+        // a tela inicial pede o celular em pé; o jogo pede deitado
+        web.addJavascriptInterface(new Ponte(), "AppAndroid");
 
         web.setWebViewClient(new WebViewClientCompat() {
             @Override
@@ -146,4 +151,19 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+
+    /** Chamado pelo jogo: AppAndroid.orientacao("retrato") ou ("paisagem"). */
+    private class Ponte {
+        @JavascriptInterface
+        public void orientacao(final String modo) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    setRequestedOrientation("retrato".equals(modo)
+                            ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                            : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                }
+            });
+        }
+    }
 }

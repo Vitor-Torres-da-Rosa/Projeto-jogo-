@@ -46,6 +46,14 @@ jobs:
             --title "Pacote extra (modelos em alta qualidade)" \
             --notes "Arquivos grandes que o jogo baixa em Extras → Pacotes extras. Para pôr arquivos: clique no lápis (Editar), arraste os .glb para a caixa de anexos e clique em Update release. Use os nomes da tabela do README, sem acento (bau.glb, carroca.glb). Cada arquivo pode ter até 2 GB."
 
+      - name: Arquivos de pacote/extra vão para o pacote extra (só os que ainda não estão lá; nada é apagado)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          tem=$(gh release view pacote-extra --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          for f in pacote/extra/*; do n=$(basename "$f"); grep -qx "$n" <<<"$tem" && continue; gh release upload pacote-extra "$f" --repo "$GITHUB_REPOSITORY"; done
+
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
         with:

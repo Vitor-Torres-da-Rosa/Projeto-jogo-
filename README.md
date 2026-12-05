@@ -21,7 +21,9 @@ O **nome do arquivo** diz onde o modelo entra:
 | Tipo | Nomes |
 |---|---|
 | Inimigos | `soldado` `cavaleiro` `esqueleto` `esqueleto_arqueiro` `zumbi` `bandido` `bandido_arqueiro` `garrek` `orc` `orc_arqueiro` |
-| Criaturas | `troll` `minotauro` `ciclope` `gorgona` `malvorn` `cerbero` `hidra` (o `dragao` voa e cospe fogo por código, então precisa ser ligado à mão) |
+| Criaturas | `troll` `minotauro` `ciclope` `gorgona` `malvorn` `cerbero` `hidra` `dragao` (animações do dragão: `parado`, `voar`, `planar`, `decolar`, `pousar`, `cuspir_fogo`, `morder`, `rabada`, `morrer`) |
+| Árvores e pedras | `pinheiro` `carvalho` `arvore_redonda` `arvore_morta` `arbusto` `tufo_grama` `pedra_media` `rocha_grande` |
+| Detalhes espalhados | `tronco_caido` `toco` `cogumelos` `flor_sombra` `seixos` |
 | Animais | `lobo` `lobo_alfa` `urso` `urso_garra_velha` `aranha` `cervo` `coelho` `javali` |
 | Heróis | `heroi_vanguarda` `heroi_gladiador` `heroi_patrulheiro` `heroi_crepusculo` `heroi_arquimago` `heroi_piromante` `heroi_cla` `heroi_berserker` `heroi_lamina_noturna` `heroi_sombra_esmeralda` `heroi_cruzado_solar` `heroi_sentinela_prata` `heroi_oraculo_runico` `heroi_sabio_cinzas` |
 | Moradores | `aldric` `mirela` `jonas` `borin` `elara` `tomas` `rolf` `marta` `anselm` `odo` `benedito` `mercador` `pipo` `lia` |

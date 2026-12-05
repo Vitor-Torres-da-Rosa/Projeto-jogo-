@@ -1656,16 +1656,86 @@ function buildWorld(progress){
 
 /* ---- 04b_veg.js ---- */
 /* ==========================================================================
-   Vegetação realista: árvores e arbustos feitos no Tripo (otimizados).
+   Vegetação realista: árvores, arbustos e pedras.
    Cada tipo tem versão de perto (detalhada) e de longe (leve); a troca é
    feita conforme o jogador anda. Sem os arquivos, fica a vegetação antiga.
+   De perto: o .glb original (modelos/pinheiro.glb...) se existir; senão a
+   versão reduzida antiga (vegetacao/pinheiro.bin). De longe: a versão leve
+   antiga (_lo); a distância da troca se ajusta ao peso do .glb.
    ========================================================================== */
+function mergeGLB(root){
+  root.updateMatrixWorld(true);
+  const groups=[]; const byMat=new Map(); let tris=0;
+  root.traverse(o=>{ if(!o.isMesh) return; const g0=o.geometry; const mats=[].concat(o.material);
+    let g=g0.index? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(o.matrixWorld); if(!g.attributes.normal) g.computeVertexNormals();
+    const ranges = g0.groups && g0.groups.length && Array.isArray(o.material) ? g0.groups : [{start:0,count:g.attributes.position.count,materialIndex:0}];
+    for(const rg of ranges){ const m=mats[rg.materialIndex||0]||mats[0]; if(!byMat.has(m)){ byMat.set(m,groups.length); groups.push({m,parts:[]}); }
+      groups[byMat.get(m)].parts.push({g, start:rg.start, count:Math.min(rg.count, g.attributes.position.count-rg.start)}); } });
+  let total=0; for(const G of groups) for(const p of G.parts) total+=p.count;
+  const pos=new Float32Array(total*3), nrm=new Float32Array(total*3), uv=new Float32Array(total*2), col=new Float32Array(total*3).fill(1);
+  const out=new THREE.BufferGeometry(); let o=0; let anyCol=false;
+  groups.forEach((G,mi)=>{ const s0=o;
+    for(const p of G.parts){ const P=p.g.attributes.position, N=p.g.attributes.normal, U=p.g.attributes.uv, C=p.g.attributes.color;
+      for(let i=p.start;i<p.start+p.count;i++,o++){ pos[o*3]=P.getX(i); pos[o*3+1]=P.getY(i); pos[o*3+2]=P.getZ(i);
+        nrm[o*3]=N.getX(i); nrm[o*3+1]=N.getY(i); nrm[o*3+2]=N.getZ(i);
+        if(U){ uv[o*2]=U.getX(i); uv[o*2+1]=U.getY(i); }
+        if(C){ anyCol=true; col[o*3]=C.getX(i); col[o*3+1]=C.getY(i); col[o*3+2]=C.getZ(i); } } }
+    out.addGroup(s0, o-s0, mi); });
+  tris=total/3;
+  // base no chão, centro no meio, altura 1
+  let minY=1e9,maxY=-1e9,minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
+  for(let i=0;i<total;i++){ const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2]; if(y<minY)minY=y; if(y>maxY)maxY=y; if(x<minX)minX=x; if(x>maxX)maxX=x; if(z<minZ)minZ=z; if(z>maxZ)maxZ=z; }
+  const h=(maxY-minY)||1, cx=(minX+maxX)/2, cz=(minZ+maxZ)/2;
+  for(let i=0;i<total;i++){ pos[i*3]=(pos[i*3]-cx)/h; pos[i*3+1]=(pos[i*3+1]-minY)/h; pos[i*3+2]=(pos[i*3+2]-cz)/h; }
+  out.setAttribute('position',new THREE.BufferAttribute(pos,3)); out.setAttribute('normal',new THREE.BufferAttribute(nrm,3)); out.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  if(anyCol) out.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const mats=groups.map(G=>{ const m=G.m||{}; return {map:m.map, normalMap:m.normalMap, color:m.color?m.color.getHex():0xffffff, roughness:m.roughness, alphaTest:m.alphaTest||(m.transparent&&m.map?.4:0), vertexColors:anyCol}; });
+  if(mats.length===1) out.clearGroups();
+  return {geo:out, mats, tris:Math.round(tris), size:{w:(maxX-minX)/h, d:(maxZ-minZ)/h}};
+}
 const VEGM = {
-  R: 60, lx: 1e9, lz: 1e9, sets: [], cache: {},
-  KINDS: { pine:[['pinheiro',11]], oak:[['carvalho',8.5],['arvore_redonda',7.5]], dead:[['arvore_morta',7]], bush:[['tufo_grama',1.5]] },
-  has(name){ return ASSETS.has('veg_'+name); },
+  R: 60, lx: 1e9, lz: 1e9, sets: [], cache: {}, glb: {},
+  // tipo → variantes [arquivo, altura em metros, (só para itens que passam no teste)]
+  KINDS: { pine:[['pinheiro',11]], oak:[['carvalho',8.5],['arvore_redonda',7.5]], dead:[['arvore_morta',7]],
+           bush:[['tufo_grama',1.5],['arbusto',1.1]], rock:[['pedra_media',1.15],['rocha_grande',1.25,it=>it.s>2.2]] },
+  has(name){ return !!this.glb[name] || ASSETS.has('veg_'+name); },
+  // detalhes espalhados pela natureza perto das árvores e pedras (só aparecem se o .glb existir)
+  // [arquivo, altura em m, perto de quê, 1 a cada N, distância min-max, escala min-max]
+  DECOR: [
+    ['tronco_caido', .55, ['pine','oak'], 9, [2.5,5], [.8,1.2]],
+    ['toco',         .5,  ['pine','oak','dead'], 7, [1.5,4], [.8,1.3]],
+    ['cogumelos',    .15, ['oak','pine'], 4, [.8,2.5], [.8,1.6]],
+    ['flor_sombra',  .4,  ['dead'], 3, [1,3], [.8,1.3]],
+    ['seixos',       .3,  ['rock'], 3, [1.5,3.5], [.8,1.5]],
+  ],
+  decor(lists){
+    const r=rng(777), d=new THREE.Object3D();
+    for(const [name,H,near,every,[d0,d1],[s0,s1]] of this.DECOR){
+      if(!this.glb[name]) continue;
+      const items=[];
+      for(const k of near) (lists[k]||[]).forEach((t,i)=>{ if(i%every) return;
+        const a=r()*TAU, dd=d0+r()*(d1-d0), x=t.x+Math.cos(a)*dd, z=t.z+Math.sin(a)*dd; const y=terrainH(x,z); if(y<.3 || roadDist(x,z)<4) return;
+        items.push({x,y:y-.03,z,s:s0+r()*(s1-s0),ry:r()*TAU}); });
+      if(!items.length) continue;
+      const g=this.geo(name,H), G=this.glb[name]; const im=new THREE.InstancedMesh(g,this.mat('decor',g),items.length); im.castShadow=H>.3; im.receiveShadow=true; im.frustumCulled=false; im.count=0; scene.add(im);
+      const M=new Float32Array(items.length*16); items.forEach((it,i)=>{ d.position.set(it.x,it.y,it.z); d.rotation.set(0,it.ry,0); d.scale.setScalar(it.s); d.updateMatrix(); M.set(d.matrix.elements,i*16); });
+      if(name==='tronco_caido'||name==='toco') for(const it of items) COL.circle(it.x,it.z,name==='toco'?.35*it.s:.5*it.s,it.y+H*it.s,'rock');
+      this.sets.push({t:'decor', items, M, R:Math.max(25, Math.min(50, 50*Math.sqrt(6000/Math.max(1,G.tris)))), hi:im, lo:null});
+    }
+  },
+  // lê os .glb de vegetação antes de montar o mundo (geo() precisa deles na hora)
+  async loadGLB(){
+    const names=new Set(); for(const vs of Object.values(this.KINDS)) for(const v of vs) names.add(v[0]); for(const v of this.DECOR) names.add(v[0]);
+    await Promise.all([...names].filter(n=>ASSETS.isModel(n)).map(n=>this.readGLB(n).catch(err=>{ console.error('vegetação',n,err); ASSETS.errors[n]=String(err&&err.message||err).slice(0,80); })));
+  },
+  async readGLB(name){
+    const buf=await ASSETS.buffer(name); const gltf=await new Promise((res,rej)=>MODELS.loader().parse(buf,'',res,rej));
+    this.glb[name]=mergeGLB(gltf.scene); const G=this.glb[name];
+    console.info('vegetação', name, G.tris+' triângulos', G.mats.length+' material(is)');
+  },
   geo(name, H){
     const key=name+'@'+H; if(this.cache[key]) return this.cache[key];
+    if(this.glb[name]){ const g=this.glb[name].geo.clone(); g.scale(H,H,H); g.computeBoundingSphere(); g.userData={glb:name}; return this.cache[key]=g; }
     const b=ASSETS.get('veg_'+name); if(!b) return null;
     const dv=new DataView(b.buffer); const nv=dv.getUint32(0,true), ni=dv.getUint32(4,true); const pad=n=>n+((4-n%4)%4);
     const g=new THREE.BufferGeometry();
@@ -1702,6 +1772,11 @@ const VEGM = {
     im.onload=()=>{ t.image=im; t.needsUpdate=true; }; im.src=u;
     t.anisotropy=Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1); return t; },
   mat(t, g){
+    if(g && g.userData && g.userData.glb){ // materiais originais do .glb (textura, relevo, recorte das folhas)
+      const ms=this.glb[g.userData.glb].mats.map(o=>{ const m=new THREE.MeshStandardMaterial({map:o.map||null, normalMap:o.normalMap||null, color:o.color||0xffffff, roughness:o.roughness??.9, metalness:0, side:THREE.DoubleSide, alphaTest:o.alphaTest||0, vertexColors:!!o.vertexColors});
+        if(t==='pine'||t==='oak') return windify(m,2.6,.04); if(t==='bush') return windify(m,.15,.1); return m; });
+      return ms.length===1 ? ms[0] : ms;
+    }
     const tx = g && g.userData && g.userData.tex ? this.tex(g.userData.tex) : null;
     const m=new THREE.MeshStandardMaterial(tx ? {map:tx, roughness:.92, metalness:0, side:THREE.DoubleSide, color:t==='dead'?0xb0aaa4:0xd4d4cc}
                                              : {vertexColors:true, roughness:.92, metalness:0, side:THREE.DoubleSide, color:t==='dead'?0xb0aaa4:0xd4d4cc});
@@ -1717,27 +1792,34 @@ const VEGM = {
     for(const [t,vs] of Object.entries(this.KINDS)){
       const L=lists[t]; if(!L||!L.length||!this.has(vs[0][0])) continue;
       const cast=t!=='bush';
-      vs.forEach(([name,H],vi)=>{
-        if(!this.has(name)) return;
-        const items=L.filter((_,i)=>i%vs.length===vi); if(!items.length) return;
-        const hiG=this.geo(name,H), loG=this.geo(name+'_lo',H)||hiG;
+      // cada item vai para uma variante que existe (as com teste pegam primeiro os itens que passam)
+      const av=vs.filter(v=>this.has(v[0])), plain=av.filter(v=>!v[2]), pick=new Map(av.map(v=>[v,[]]));
+      L.forEach((it,i)=>{ const p=av.find(v=>v[2]&&v[2](it)); pick.get(p||plain[i%plain.length]).push(it); });
+      for(const [[name,H],items] of pick){
+        if(!items.length) continue;
+        const hiG=this.geo(name,H); const G=this.glb[name];
+        // de longe: versão leve antiga; sem ela, o próprio .glb se for leve, senão some de longe
+        const loG=this.geo(name+'_lo',H) || (!G || G.tris<=3000 ? hiG : null);
+        const R=G ? Math.max(28, Math.min(this.R, this.R*Math.sqrt(12000/Math.max(1,G.tris)))) : this.R;
         const mk=g=>{ const im=new THREE.InstancedMesh(g,this.mat(t,g),items.length); im.castShadow=cast; im.receiveShadow=true; im.frustumCulled=false; im.count=0; scene.add(im); return im; };
         const M=new Float32Array(items.length*16);
         items.forEach((it,i)=>{ d.position.set(it.x,it.y,it.z); d.rotation.set(0,it.ry,0); d.scale.setScalar(it.s); d.updateMatrix(); M.set(d.matrix.elements,i*16); });
-        this.sets.push({t, items, M, hi:mk(hiG), lo:mk(loG)});
-      });
+        this.sets.push({t, items, M, R, hi:mk(hiG), lo:loG?mk(loG):null});
+      }
       if(VEG[t]){ scene.remove(VEG[t]); VEG[t].count=0; }
     }
+    try{ this.decor(lists); }catch(e){ console.error('detalhes', e); }
     this.lx=1e9; this.lz=1e9;
   },
   refresh(px,pz){
     if(px===undefined){ px=this.lx<1e8?this.lx:0; pz=this.lz<1e8?this.lz:0; }
-    this.lx=px; this.lz=pz; const R2=this.R*this.R;
+    this.lx=px; this.lz=pz;
     for(const S of this.sets){
-      const n=Math.max(1,Math.floor(S.items.length*Q.trees)); let h=0,l=0; const ha=S.hi.instanceMatrix.array, la=S.lo.instanceMatrix.array;
+      const R2=S.R*S.R;
+      const n=Math.max(1,Math.floor(S.items.length*Q.trees)); let h=0,l=0; const ha=S.hi.instanceMatrix.array, la=S.lo?S.lo.instanceMatrix.array:null;
       for(let i=0;i<n;i++){ const it=S.items[i]; const dx=it.x-px, dz=it.z-pz; const src=S.M.subarray(i*16,i*16+16);
-        if(dx*dx+dz*dz<R2){ ha.set(src,(h++)*16); } else { la.set(src,(l++)*16); } }
-      S.hi.count=h; S.lo.count=l; S.hi.instanceMatrix.needsUpdate=true; S.lo.instanceMatrix.needsUpdate=true;
+        if(dx*dx+dz*dz<R2){ ha.set(src,(h++)*16); } else if(la){ la.set(src,(l++)*16); } }
+      S.hi.count=h; S.hi.instanceMatrix.needsUpdate=true; if(S.lo){ S.lo.count=l; S.lo.instanceMatrix.needsUpdate=true; }
     }
   },
   update(px,pz){ if(this.sets.length && Math.hypot(px-this.lx,pz-this.lz)>6) this.refresh(px,pz); },
@@ -2126,7 +2208,9 @@ function createDragon(look){
     legs.push(L); }
   g.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
   g.scale.setScalar(1.55);
-  return {group:g, kind:'dragon', neck, head, jaw, wings, tail, legs, body, mats, mouthGlow, height:9};
+  const R={group:g, kind:'dragon', neck, head, jaw, wings, tail, legs, body, mats, mouthGlow, height:9};
+  if(MODELS.has('dragao')) MODELS.skinDragon(R);
+  return R;
 }
 function createHydra(look){
   const g=new THREE.Group(); const mats=[]; const M=(c,o={})=>{ const m=stdMat(c,o); mats.push(m); return m; };
@@ -2352,7 +2436,7 @@ function animateRig(e, dt, moving, speed){
 function updateEnemy(e, dt){
   const def=e.def;
   if(e.dead){ e.deadT-=dt;
-    if(e.rig.kind==='dragon'){ e.group.rotation.z=Math.min(1.2,e.group.rotation.z+dt*.6); e.pos.y=Math.max(groundAt(e.pos.x,e.pos.z)-.5,e.pos.y-dt*3); }
+    if(e.rig.kind==='dragon'){ if(e.rig.glb) MODELS.dragonPose(e.rig, e, dt); e.group.rotation.z=Math.min(1.2,e.group.rotation.z+dt*.6); e.pos.y=Math.max(groundAt(e.pos.x,e.pos.z)-.5,e.pos.y-dt*3); }
     else if(MODELS.dies(e.rig)){ e.rig.dead=true; MODELS.applyPose(e.rig,{dt}); } // o próprio .glb tem a animação "morrer"
     else { e.group.rotation.x=Math.max(-Math.PI/2, e.group.rotation.x-dt*3); e.pos.y-=dt*.25; }
     if(e.deadT<=0 && e.rig.kind!=='dragon') removeEnemy(e);
@@ -2436,6 +2520,7 @@ function bossLine(type){ return ({garrek:'Mais um herói? Vou pendurar sua cabe�
 /* ---------- dragão ---------- */
 function updateDragon(e,dt){
   const def=e.def, r=e.rig; e.lastHit+=dt; e.phaseT+=dt;
+  if(r.glb) MODELS.dragonPose(r, e, dt);
   if(e.flash>0){ e.flash-=dt; for(const m of r.mats) m.emissive.setHex(e.flash>0?0x661010:0); }
   const C=PTS.dragon; const dx=P.pos.x-e.pos.x, dz=P.pos.z-e.pos.z, dist=Math.hypot(dx,dz), nx=dx/(dist||1), nz=dz/(dist||1);
   const face=Math.atan2(nx,nz); const t=G.t;
@@ -4369,6 +4454,7 @@ const P_TITLE={pos:new THREE.Vector3(), yaw:0};
 /* ---------- carregamento ---------- */
 async function boot(){
   await ASSETS.ready;   // lista de modelos, texturas, música e vegetação (assets.js)
+  try{ await VEGM.loadGLB(); }catch(e){ console.error('vegetação glb',e); }
   hydrateIcons(); initFloats(); initInput(); initTitle();
   document.documentElement.style.setProperty('--touch-scale',SET.touchScale); document.documentElement.style.setProperty('--touch-alpha',SET.touchAlpha); document.body.classList.toggle('nolook',!SET.lookStick); document.body.classList.toggle('lookon',!!SET.lookStick);
   if(IS_TOUCH) document.body.classList.add('touch-device');
@@ -5003,7 +5089,7 @@ const MODEL_OF = {
   anselm:'anselm', odo:'odo', benedito:'benedito', viajante:'mercador', crianca:'pipo', lia:'lia'
 };
 // o dragão tem voo e sopro feitos por código: o modelo dele ainda precisa ser ligado à mão
-const MODEL_SKIP = new Set(['dragon']);
+const MODEL_SKIP = new Set(['dragon']);  // (o dragão usa skinDragon: o .glb vai por cima do esqueleto de código)
 for(const k in FOES){ const m=MODEL_OF[k]; if(m && !FOES[k].model && !MODEL_SKIP.has(k)) FOES[k].model=m; }
 for(const cls in CLASS_MODELS) for(const v of CLASS_MODELS[cls]){ const m=MODEL_OF[v.id]; if(m){ v.look.model=m; } }
 for(const d of NPC_DEFS){ const m=MODEL_OF[d.id]; if(m){ d.look.model=m; } }
@@ -5013,7 +5099,7 @@ const MODELS = {
   // ajustes que já vinham no jogo (ajustes.json e importados mandam mais)
   cfg:{ soldado:{altura:1.9, giro:-90}, cavaleiro:{altura:2.05, giro:-90, rigido:true} },
   // altura padrão dos bichos (humanoides: 1,85 m; o "scale" de cada inimigo multiplica)
-  HEIGHT:{ lobo:.9, lobo_alfa:1.25, urso:1.5, urso_garra_velha:1.95, aranha:.8, cervo:1.75, coelho:.35, javali:.95, cerbero:1.8, hidra:4.2, pipo:1.2, lia:1.2 },
+  HEIGHT:{ dragao:5.8, lobo:.9, lobo_alfa:1.25, urso:1.5, urso_garra_velha:1.95, aranha:.8, cervo:1.75, coelho:.35, javali:.95, cerbero:1.8, hidra:4.2, pipo:1.2, lia:1.2 },
   conf(name){
     const c=Object.assign({altura:this.HEIGHT[name]||1.85, giro:0}, this.cfg[name], ASSETS.adjust[name]);
     if(c.height) c.altura=c.height; if(c.yaw!==undefined) c.giro=c.yaw*180/Math.PI;
@@ -5026,7 +5112,7 @@ const MODELS = {
     return this._ld=l;
   },
   // carrega os modelos de personagens que existem (os de cenário são lidos por quem usa)
-  loadAll(){ const chars=new Set(Object.values(MODEL_OF)); for(const k in FOES) if(FOES[k].model) chars.add(FOES[k].model);
+  loadAll(){ const chars=new Set(Object.values(MODEL_OF)); chars.add('dragao'); for(const k in FOES) if(FOES[k].model) chars.add(FOES[k].model);
     for(const n of ASSETS.models()) if(chars.has(n)) this.load(n); },
   // tira a textura de cor (a maior) de dentro de um .glb: usado nas placas de chão
   async texture(name){
@@ -5050,7 +5136,10 @@ const MODELS = {
     parado:['parado','idle','stand','breath','respir'], andar:['andar','walk','caminh'], correr:['correr','run','sprint','galop','trot'],
     atacar:['atacar','attack','golpe','slash','swing','punch','morder','bite','pancada','rabada','strike'], defender:['defender','block','defend','guard','escudo'],
     levar_dano:['levar_dano','dano','hit','damage','hurt','impact','react'], morrer:['morrer','death','die','dead','dying','morte'],
-    mirar:['mirar','aim','draw'], atirar:['atirar','shoot','fire','cast','cuspir','throw','invocar'], render:['render','ajoelhar','surrender','kneel']
+    mirar:['mirar','aim','draw'], atirar:['atirar','shoot','fire','cast','cuspir','throw','invocar'], render:['render','ajoelhar','surrender','kneel'],
+    // dragão
+    voar:['voar','fly','flying','voo','flap'], planar:['planar','glide','soar'], decolar:['decolar','takeoff','take_off'], pousar:['pousar','land'],
+    cuspir_fogo:['cuspir_fogo','cuspir','breath','fogo','fire'], morder:['morder','bite'], rabada:['rabada','tail']
   },
   matchClips(anims){
     const out={}; const norm=s=>String(s).toLowerCase().replace(/^.*[|:]/,'').normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -5109,16 +5198,34 @@ const MODELS = {
     return ok(s)? s : null;
   },
   dies(r){ return r && r.mode==='clips' && !!r.actions.morrer; },
+  // toca a animação s (troca suave) e avança o tempo
+  play(r, s, dt, amp){
+    if(s && s!==r.state){ const a=r.actions[s]; const prev=r.actions[r.state];
+      const once = s==='morrer'||s==='pousar'||s==='decolar';
+      a.reset(); a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat, Infinity); a.clampWhenFinished = once;
+      a.fadeIn(s==='atacar'||s==='levar_dano'?.08:.22).play(); if(prev) prev.fadeOut(.2); r.state=s; }
+    if((s==='andar'||s==='correr') && amp) r.actions[s].timeScale = Math.max(.6, Math.min(1.6, amp*1.2));
+    r.mixer.update(Math.min(.1, dt||.016));
+  },
+  // primeira animação da lista que o .glb tiver
+  first(r, list){ for(const s of list) if(r.actions[s]) return s; return null; },
+  // dragão: o esqueleto de código continua (voo, sopro, mordida); o .glb é só o visual
+  skinDragon(R){
+    if(R.glb) return; const m=this.rig('dragao', 1);
+    R.group.traverse(o=>{ if(o.isMesh && o!==R.mouthGlow) o.visible=false; });
+    R.group.add(m.group); R.glb=m; R.mats.push(...m.mats);
+  },
+  dragonPose(R, e, dt){
+    const m=R.glb; if(!m || m.mode!=='clips'){ return; }
+    const st=e.state, p=e.pos, sp = R._lp ? Math.hypot(p.x-R._lp.x, p.z-R._lp.z)/Math.max(dt,1e-3) : 0; R._lp={x:p.x, z:p.z};
+    const L = e.dead ? ['morrer'] :
+      st==='breath' ? ['cuspir_fogo','atirar','atacar'] : st==='bite' ? ['morder','atacar'] : st==='tail' ? ['rabada','atacar'] :
+      st==='takeoff' ? ['decolar','voar','andar'] : st==='land' ? ['pousar','voar','parado'] :
+      (st==='fly'||e.flying) ? ['voar','planar','andar','parado'] : (sp>.5 ? ['andar','parado'] : ['parado','andar']);
+    this.play(m, this.first(m,L), dt, 1);
+  },
   applyPose(r, o={}){
-    if(r.mode==='clips'){
-      const s=this.pickState(r,o);
-      if(s && s!==r.state){ const a=r.actions[s]; const prev=r.actions[r.state];
-        a.reset(); a.setLoop(s==='morrer'?THREE.LoopOnce:THREE.LoopRepeat, Infinity); a.clampWhenFinished = s==='morrer';
-        a.fadeIn(s==='atacar'||s==='levar_dano'?.08:.22).play(); if(prev) prev.fadeOut(.2); r.state=s; }
-      if(s==='andar'||s==='correr') r.actions[s].timeScale = Math.max(.6, Math.min(1.6, (o.amp||1)*1.2));
-      r.mixer.update(Math.min(.1, o.dt||.016));
-      return;
-    }
+    if(r.mode==='clips'){ const s=this.pickState(r,o); this.play(r, s, o.dt, o.amp); return; }
     if(r.rigid){ // modelo sem esqueleto: o corpo inteiro balança, inclina e investe
       const bob=r.torso.position.y-1.32, sw=r.lL.rotation.x, ra=r.rArm.rotation.x; const atk = ra<-1.5 ? 'up' : ra>-.5 && ra<-.2 && r.torso.rotation.x>.15 ? 'hit' : '';
       r.body.position.y=Math.max(-.05,bob)*1.4; r.body.rotation.order='YXZ';
@@ -5148,6 +5255,7 @@ const MODELS = {
     // moradores (o grupo deles fica na cena e guarda a posição)
     if(typeof NPCS!=='undefined') for(const n of NPCS){ if(!n.look || n.look.model!==name || n.rig.kind==='gltf') continue;
       const nr=this.rig(name, n.scale||1); for(const c of [...n.group.children]) if(!c.userData.keep) n.group.remove(c); nr.group.remove(nr.body); n.group.add(nr.body); nr.group=n.group; n.rig=nr; }
+    if(name==='dragao') for(const e of ENEMIES) if(e.rig && e.rig.kind==='dragon') this.skinDragon(e.rig);
     // prévia da tela de classes
     if(typeof PREVIEW!=='undefined' && PREVIEW.rig && PREVIEW.show) try{ PREVIEW.show(); }catch(e){}
   }

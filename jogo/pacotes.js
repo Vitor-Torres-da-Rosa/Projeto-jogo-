@@ -9,6 +9,7 @@
    ===================================================================== */
 const PACOTE = {
   REPO:'Vitor-Torres-da-Rosa/Projeto-jogo-', TAG:'pacote-extra',
+  LIMITE:15*1048576, // arquivos maiores que isso (os originais ultra pesados) são ignorados: não aparecem, não baixam e não abrem
   lista:[],        // [{nome:'pinheiro.glb', chave:'pinheiro', url, bytes}]
   baixados:{},     // nome → bytes já no celular
   estado:{},       // nome → {fase:'fila'|'baixando'|'erro', feito, total, msg}
@@ -27,14 +28,20 @@ const PACOTE = {
     if(achou.length===1) return achou[0];
     // letra acentuada apagada: "baú.glb" pode virar "ba.glb"
     const falta1=[...cat].filter(n=>n.length===limpo.length+1 && [...n].some((_,i)=>n.slice(0,i)+n.slice(i+1)===limpo));
-    return falta1.length===1?falta1[0]:limpo;
+    if(falta1.length===1) return falta1[0];
+    // nome com complemento: "carvalho_3d_modelo.glb" vira "carvalho" (o maior nome do jogo que for o começo dele)
+    if(/_lo$/.test(limpo)) return limpo; // versão de longe é nome próprio
+    const pre=[...cat].filter(n=>limpo.startsWith(n+'_')).sort((a,b)=>b.length-a.length);
+    return pre.length?pre[0]:limpo;
   },
   extOk(n){ return /\.(glb|jpg|jpeg|png|mp3)$/i.test(n); },
 
   lerBaixados(){
     this.baixados={};
     if(!this.app()) return;
-    try{ for(const f of JSON.parse(AppPacote.lista())) this.baixados[f.nome]=f.bytes; }catch(e){ console.warn('pacote',e); }
+    try{ for(const f of JSON.parse(AppPacote.lista())){
+      if(f.bytes>this.LIMITE){ try{ AppPacote.apagar(f.nome); }catch(e){} continue; } // tira do celular os pesados baixados antes
+      this.baixados[f.nome]=f.bytes; } }catch(e){ console.warn('pacote',e); }
   },
   async carregar(){
     this.lerBaixados();
@@ -43,7 +50,7 @@ const PACOTE = {
       if(r.status===404) throw new Error('A página do pacote ainda não tem arquivos');
       if(!r.ok) throw new Error('GitHub respondeu '+r.status);
       const rel=await r.json();
-      this.lista=(rel.assets||[]).filter(a=>this.extOk(a.name)).map(a=>{ const ext=a.name.split('.').pop().toLowerCase().replace('jpeg','jpg'); const chave=this.chaveDe(a.name);
+      this.lista=(rel.assets||[]).filter(a=>this.extOk(a.name) && a.size<=this.LIMITE).map(a=>{ const ext=a.name.split('.').pop().toLowerCase().replace('jpeg','jpg'); const chave=this.chaveDe(a.name);
         return {nome:chave+'.'+ext, chave, url:a.browser_download_url, bytes:a.size}; }).sort((a,b)=>a.chave.localeCompare(b.chave));
       store.set('cdf_pacote_lista', this.lista); this.erro='';
     }catch(e){

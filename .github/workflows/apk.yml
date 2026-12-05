@@ -37,6 +37,15 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../Caminho-da-Fortaleza.apk
 
+      - name: Página do pacote extra (cria só se ainda não existir)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view pacote-extra --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          gh release create pacote-extra --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Pacote extra (modelos em alta qualidade)" \
+            --notes "Arquivos grandes que o jogo baixa em Extras → Pacotes extras. Para pôr arquivos: clique no lápis (Editar), arraste os .glb para a caixa de anexos e clique em Update release. Use os nomes da tabela do README, sem acento (bau.glb, carroca.glb). Cada arquivo pode ter até 2 GB."
+
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
         with:

@@ -32,6 +32,15 @@ O **nome do arquivo** diz onde o modelo entra:
 Animações dentro do .glb são usadas pelo nome: `parado`, `andar`, `correr`, `atacar`, `defender`, `levar_dano`, `morrer`, `mirar`, `atirar`.
 Também entende os nomes em inglês (`idle`, `walk`, `run`, `attack`…).
 
+## Pacotes extras (arquivos grandes)
+
+O APK leva só o básico. Arquivos grandes (mais de 25 MB, até 2 GB cada) vão para a página
+**Releases → Pacote extra**: https://github.com/Vitor-Torres-da-Rosa/Projeto-jogo-/releases/tag/pacote-extra
+Clique no lápis (Editar), arraste os arquivos para a caixa de anexos e clique em **Update release**.
+No jogo, em **Extras → Pacotes extras** (ou Ajustes), aparecem os arquivos com o tamanho e o botão de baixar.
+Não precisa de APK novo: o que for colocado lá aparece sozinho no jogo.
+Use nomes sem acento (`bau.glb`, `carroca.glb`). As texturas são reduzidas ao abrir (2K por padrão), sem mexer no arquivo.
+
 Se um modelo ficar grande, pequeno ou virado de lado, ajuste em `jogo/modelos/ajustes.json`:
 
 ```json

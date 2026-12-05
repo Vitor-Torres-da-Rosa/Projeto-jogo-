@@ -142,6 +142,7 @@
     <p style="text-align:center;margin-top:14px;color:#b9ab90">Obrigado por jogar.</p>`;
   const EXTRAS=`<h2>Extras</h2><div class="capa-lista">
     <button type="button" class="capa-op" data-extra="coop"><span>Multijogador<small>Jogue com até 4 amigos pelo código da sala</small></span></button>
+    <button type="button" class="capa-op" data-extra="pacotes"><span>Pacotes extras<small>Baixar modelos em alta qualidade</small></span></button>
     <button type="button" class="capa-op" data-extra="modelos"><span>Modelos 3D<small>Importar e ver os seus arquivos .glb</small></span></button>
     <button type="button" class="capa-op" data-extra="controles"><span>Controles<small>Teclado, mouse e toque</small></span></button>
   </div>`;
@@ -165,7 +166,7 @@
   root.addEventListener('click',e=>{
     if(e.target.closest('[data-fecha]')||e.target.id==='capa-painel'){ somUI(); fecha(); return; }
     const ex=e.target.closest('[data-extra]');
-    if(ex){ somUI(); const k=ex.dataset.extra; if(k==='controles'){ controles(); return; } fecha(); if(k==='coop') clica('btn-coop'); else clica('btn-settings'); return; }
+    if(ex){ somUI(); const k=ex.dataset.extra; if(k==='controles'){ controles(); return; } if(k==='pacotes'){ painel(`<h2>Pacotes extras</h2>${typeof PACOTE!=='undefined'?PACOTE.html():''}`); return; } fecha(); if(k==='coop') clica('btn-coop'); else clica('btn-settings'); return; }
     const b=e.target.closest('.capa-bt'); if(!b) return;
     somUI(); b.classList.add('toque'); setTimeout(()=>b.classList.remove('toque'),220);
     const r=b.getBoundingClientRect(); explode(r.left+r.width/2, r.top+r.height/2, b.dataset.acao==='jogar'?60:22);

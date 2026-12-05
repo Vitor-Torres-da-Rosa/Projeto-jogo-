@@ -5109,7 +5109,21 @@ const MODELS = {
     if(this._ld) return this._ld; const l=new THREE.GLTFLoader();
     try{ if(THREE.DRACOLoader){ const d=new THREE.DRACOLoader(); d.setDecoderPath('libs/draco/'); l.setDRACOLoader(d); } }catch(e){ console.warn('draco',e); }
     try{ if(typeof MeshoptDecoder!=='undefined') l.setMeshoptDecoder(MeshoptDecoder); }catch(e){ console.warn('meshopt',e); }
+    // texturas maiores que o limite escolhido (Pacotes extras) são reduzidas ao abrir: o arquivo fica intacto
+    const parse=l.parse.bind(l);
+    l.parse=(buf,path,ok,err)=>parse(buf,path,g=>{ try{ MODELS.limitTex(g.scene||(g.scenes&&g.scenes[0])); }catch(e){ console.warn('textura',e); } ok(g); },err);
     return this._ld=l;
+  },
+  limitTex(root){
+    let max=+store.get('cdf_tex_max',2048); const gpu=(typeof renderer!=='undefined'&&renderer.capabilities&&renderer.capabilities.maxTextureSize)||4096;
+    if(!max||max>gpu) max=gpu; if(!root) return;
+    const feito=new Map();
+    root.traverse(o=>{ if(!o.material) return; for(const m of [].concat(o.material)) for(const k in m){ const t=m[k]; if(!t||!t.isTexture||!t.image) continue;
+      const im=t.image, w=im.width||0, h=im.height||0; if(Math.max(w,h)<=max) continue;
+      let cv=feito.get(im);
+      if(!cv){ const s=max/Math.max(w,h); cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(w*s)); cv.height=Math.max(1,Math.round(h*s));
+        cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); feito.set(im,cv); try{ if(im.close) im.close(); }catch(e){} }
+      t.image=cv; t.needsUpdate=true; } });
   },
   // carrega os modelos de personagens que existem (os de cenário são lidos por quem usa)
   loadAll(){ const chars=new Set(Object.values(MODEL_OF)); chars.add('dragao'); for(const k in FOES) if(FOES[k].model) chars.add(FOES[k].model);

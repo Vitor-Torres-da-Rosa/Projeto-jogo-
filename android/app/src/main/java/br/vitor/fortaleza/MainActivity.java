@@ -13,6 +13,18 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -42,6 +54,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         final WebViewAssetLoader arquivos = new WebViewAssetLoader.Builder()
+                .addPathHandler("/pacote/", new WebViewAssetLoader.InternalStoragePathHandler(this, pastaPacote()))
                 .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
 
@@ -60,6 +73,7 @@ public class MainActivity extends Activity {
 
         // a tela inicial pede o celular em pé; o jogo pede deitado
         web.addJavascriptInterface(new Ponte(), "AppAndroid");
+        web.addJavascriptInterface(new Pacote(), "AppPacote");
 
         web.setWebViewClient(new WebViewClientCompat() {
             @Override
@@ -165,5 +179,119 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    /* ------------------------------------------------------------------
+       PACOTES EXTRAS: arquivos grandes baixados da página de Releases do
+       GitHub e guardados no celular (pasta interna do app). O jogo lê em
+       https://appassets.androidplatform.net/pacote/<nome>
+       ------------------------------------------------------------------ */
+    private static final Pattern NOME_OK = Pattern.compile("[a-z0-9_]{1,80}\\.(glb|jpg|png|mp3)");
+    private final ExecutorService fila = Executors.newSingleThreadExecutor();
+    private volatile boolean cancelar = false;
+
+    private File pastaPacote() {
+        File d = new File(getFilesDir(), "pacote");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    private void avisaJogo(final JSONObject ev) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (web != null) web.evaluateJavascript("window.PACOTE&&PACOTE.evento(" + ev.toString() + ")", null);
+            }
+        });
+    }
+
+    private void baixa(String endereco, String nome) {
+        File dest = new File(pastaPacote(), nome), tmp = new File(pastaPacote(), nome + ".tmp");
+        HttpURLConnection c = null;
+        try {
+            URL u = new URL(endereco);
+            for (int i = 0; i < 6; i++) { // segue os redirecionamentos do GitHub
+                c = (HttpURLConnection) u.openConnection();
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(20000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", "CaminhoDaFortaleza");
+                int r = c.getResponseCode();
+                if (r >= 300 && r < 400) {
+                    u = new URL(u, c.getHeaderField("Location"));
+                    if (!"https".equals(u.getProtocol())) throw new Exception("endereço inseguro");
+                    c.disconnect();
+                    continue;
+                }
+                if (r != 200) throw new Exception("HTTP " + r);
+                break;
+            }
+            long total = c.getContentLengthLong(), feito = 0, ultimo = 0;
+            if (total > 0 && pastaPacote().getUsableSpace() < total + 50L * 1024 * 1024) throw new Exception("sem espaço no celular");
+            try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[256 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    if (cancelar) throw new Exception("cancelado");
+                    out.write(buf, 0, n);
+                    feito += n;
+                    long agora = System.currentTimeMillis();
+                    if (agora - ultimo > 250) {
+                        ultimo = agora;
+                        avisaJogo(new JSONObject().put("nome", nome).put("fase", "progresso").put("feito", feito).put("total", total));
+                    }
+                }
+            }
+            if (dest.exists()) dest.delete();
+            if (!tmp.renameTo(dest)) throw new Exception("não deu para salvar");
+            avisaJogo(new JSONObject().put("nome", nome).put("fase", "ok").put("bytes", dest.length()));
+        } catch (Exception e) {
+            tmp.delete();
+            try {
+                avisaJogo(new JSONObject().put("nome", nome).put("fase", "erro").put("msg", String.valueOf(e.getMessage())));
+            } catch (Exception ignorar) { }
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private class Pacote {
+        @JavascriptInterface
+        public String lista() {
+            JSONArray a = new JSONArray();
+            File[] fs = pastaPacote().listFiles();
+            if (fs != null) for (File f : fs) {
+                if (!NOME_OK.matcher(f.getName()).matches()) continue;
+                try { a.put(new JSONObject().put("nome", f.getName()).put("bytes", f.length())); } catch (Exception ignorar) { }
+            }
+            return a.toString();
+        }
+
+        @JavascriptInterface
+        public long livre() { return pastaPacote().getUsableSpace(); }
+
+        @JavascriptInterface
+        public boolean baixar(final String endereco, final String nome) {
+            if (endereco == null || !endereco.startsWith("https://") || nome == null || !NOME_OK.matcher(nome).matches()) return false;
+            cancelar = false;
+            fila.execute(new Runnable() {
+                @Override
+                public void run() { if (!cancelar) baixa(endereco, nome); else avisaJogoCancelado(nome); }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public void cancelar() { cancelar = true; }
+
+        @JavascriptInterface
+        public boolean apagar(String nome) {
+            if (nome == null || !NOME_OK.matcher(nome).matches()) return false;
+            return new File(pastaPacote(), nome).delete();
+        }
+    }
+
+    private void avisaJogoCancelado(String nome) {
+        try { avisaJogo(new JSONObject().put("nome", nome).put("fase", "erro").put("msg", "cancelado")); } catch (Exception ignorar) { }
     }
 }

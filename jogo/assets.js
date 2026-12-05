@@ -19,6 +19,7 @@ const ASSETS = {
   local:{},   // nome → Blob importado no aparelho
   bytes:{},   // nome → Uint8Array já carregado (música e vegetação, lidos na hora)
   urls:{},    // nome → endereço blob: dos importados
+  pack:{},    // nome → bytes dos arquivos baixados dos pacotes extras (pacotes.js)
   errors:{},  // nome → mensagem de erro ao abrir
   adjust:{},  // ajustes por modelo (modelos/ajustes.json + importados)
   PREFIX:{modelos:'', texturas:'', musica:'musica_', vegetacao:'veg_'},
@@ -47,6 +48,11 @@ const ASSETS = {
         if(this.files[k] && /\.glb$/i.test(this.files[k]) && !/\.glb$/i.test(f)) continue;
         this.files[k]=folder+'/'+f; } }
     }catch(e){ console.warn('arquivos.json não encontrado', e); }
+    // pacotes extras baixados no celular (app Android): entram no lugar dos básicos
+    try{ if(typeof AppPacote!=='undefined') for(const f of JSON.parse(AppPacote.lista())){ const ext=f.nome.split('.').pop();
+      const folder=ext==='mp3'?'musica':ext==='glb'?'modelos':'texturas', k=this.key(folder,f.nome);
+      if(this.files[k] && /\.glb$/i.test(this.files[k]) && ext!=='glb' && !this.pack[k]) continue;
+      this.files[k]='pacote/'+f.nome; this.pack[k]=f.bytes; } }catch(e){ console.warn('pacotes extras', e); }
     try{ const r=await fetch('modelos/ajustes.json',{cache:'no-store'}); if(r.ok) Object.assign(this.adjust, await r.json()); }catch(e){}
     try{ await this.loadLocal(); }catch(e){ console.warn('arquivos do aparelho', e); }
     // a vegetação é lida na hora pelo jogo: já deixa os bytes prontos
@@ -103,6 +109,7 @@ const ASSETS = {
   statusOf(n){
     if(this.errors[n]) return ['erro', 'Erro: '+this.errors[n]];
     if(this.isLocal(n)) return ['imp', 'Importado no celular'];
+    if(this.pack[n]) return ['ok', 'Baixado (pacote extra)'];
     if(this.files[n] && /\.glb$/i.test(this.files[n])) return ['ok', 'No jogo'];
     if(this.files[n] || this.files['veg_'+n]) return ['velho', 'Versão reduzida antiga'];
     return ['falta', 'Falta'];
@@ -115,7 +122,7 @@ const ASSETS = {
     const extra=this.models().filter(n=>!known.has(n));
     if(extra.length) groups=`<details class="as-g" open><summary>Outros modelos</summary>${extra.map(row).join('')}</details>`+groups;
     const nLocal=Object.keys(this.local).length;
-    return `<h3>Modelos 3D</h3>
+    return `${typeof PACOTE!=='undefined'?'<h3>Pacotes extras</h3>'+PACOTE.html():''}<h3>Modelos 3D</h3>
     <div class="set as-box"><div><div class="sl">Usar meus arquivos .glb</div><div class="sh">Escolha arquivos .glb salvos no celular. Use o nome da tabela de modelos (por exemplo <b>soldado.glb</b>) e ele substitui o boneco no jogo. Também aceita músicas .mp3.</div></div>
       <div class="set-actions"><button class="btn sm" type="button" data-asset="pick">Importar arquivos</button>${nLocal?`<button class="btn sm ghost" type="button" data-asset="reload">Reiniciar para aplicar</button><button class="btn sm danger" type="button" data-asset="clear">Remover importados (${nLocal})</button>`:''}</div></div>
     <div class="as-msg" id="as-msg">${this._msg||''}</div>

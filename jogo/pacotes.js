@@ -1,12 +1,11 @@
 'use strict';
 /* =====================================================================
    PACOTES EXTRAS
-   O APK vem só com o básico. Os arquivos grandes (modelos em alta
-   qualidade) ficam na página de Releases do GitHub, na versão com a tag
-   "pacote-extra". O jogo lista o que estiver lá e o jogador baixa o que
-   quiser; os arquivos ficam guardados no celular (pasta interna do app).
-   Para pôr um arquivo novo no pacote, basta enviá-lo para essa página:
-   o jogo mostra sozinho, sem precisar de APK novo.
+   O APK vem só com o básico. Os modelos e texturas novos ficam fora dele:
+   Releases → "pacote-extra": os arquivos que o Vitor envia, usados como estão
+   (sem nenhuma redução automática). Modelos acima de 600 mil triângulos são
+   recusados para o celular não fechar.
+   Os arquivos ficam guardados no celular (pasta interna do app).
    ===================================================================== */
 const PACOTE = {
   REPO:'Vitor-Torres-da-Rosa/Projeto-jogo-', TAG:'pacote-extra',

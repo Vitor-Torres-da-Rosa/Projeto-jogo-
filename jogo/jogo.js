@@ -790,6 +790,7 @@ function batchStatic(){
   const toRemove=[];
   STATIC.traverse(o=>{
     if(!o.isMesh || o.userData.keep) return;
+    if(o.material===OCULTO){ toRemove.push(o); return; }
     const p=new THREE.Vector3(); o.getWorldPosition(p);
     const key=o.material.uuid+'|'+Math.floor(p.x/120)+','+Math.floor(p.z/120)+'|'+(o.castShadow?1:0);
     if(!buckets.has(key)) buckets.set(key,{mat:o.material, list:[], cast:o.castShadow});
@@ -1191,21 +1192,23 @@ function addFire(pos, size=1, opts={}){
   return fire;
 }
 function campfire(x,z,opts={}){
-  const y=groundAt(x,z); const b=makeBuilder(x,z,y,0);
+  const y=groundAt(x,z);
+  if(!PROP.alto('fogueira',x,y-.03,z,R()*TAU,.75)){ const b=makeBuilder(x,z,y,0);
   for(let i=0;i<8;i++){ const s=new THREE.Mesh(new THREE.DodecahedronGeometry(.22,0),MAT.rock); const a=i/8*TAU; b.add(s,Math.cos(a)*.75,.1,Math.sin(a)*.75); }
-  for(let i=0;i<3;i++){ const l=Cyl(.08,.08,1.2,6,MAT.dwood); l.rotation.z=Math.PI/2; l.rotation.y=i*1.05; l.position.set(0,.12,0); b.g.add(l); }
+  for(let i=0;i<3;i++){ const l=Cyl(.08,.08,1.2,6,MAT.dwood); l.rotation.z=Math.PI/2; l.rotation.y=i*1.05; l.position.set(0,.12,0); b.g.add(l); } }
   const f=addFire(new THREE.Vector3(x,y+.05,z),1,opts);
   COL.circle(x,z,.7,y+.4,'fire');
   INTER.push({id:opts.id||('camp'+INTER.length), kind:'campfire', x,y:y+.5,z, r:2.6, fire:f, label:'Fogueira'});
   return f;
 }
 function torchPost(x,z,h=3){
-  const y=groundAt(x,z); const b=makeBuilder(x,z,y,0);
-  b.add(Cyl(.1,.16,h,6,MAT.dwood),0,h/2,0); b.add(Cyl(.25,.15,.3,8,MAT.metal),0,h+.1,0);
+  const y=groundAt(x,z);
+  if(!PROP.alto('poste_tocha',x,y,z,R()*TAU,h+.3)){ const b=makeBuilder(x,z,y,0); b.add(Cyl(.1,.16,h,6,MAT.dwood),0,h/2,0); b.add(Cyl(.25,.15,.3,8,MAT.metal),0,h+.1,0); }
   addFire(new THREE.Vector3(x,y+h+.2,z),.8,{smoke:false,power:2,range:14}); COL.circle(x,z,.2,99);
 }
 function lampPost(x,z){
   const y=groundAt(x,z); const b=makeBuilder(x,z,y,0);
+  if(PROP.alto('poste_tocha',x,y,z,0,3.4)){ LIGHTS.push({pos:b.world(0,3.3,0), color:0xffb050, base:1.8, range:13, night:true}); COL.circle(x,z,.15,99); return; }
   b.add(Cyl(.08,.12,3.4,6,MAT.dwood),0,1.7,0); b.add(Box(.9,.1,.1,MAT.dwood),.35,3.3,0);
   const lamp=Box(.3,.4,.3,MAT.window); b.add(lamp,.75,3.0,0,0,false);
   LIGHTS.push({pos:b.world(.75,3,0), color:0xffb050, base:1.8, range:13, night:true});
@@ -1213,18 +1216,25 @@ function lampPost(x,z){
 }
 function fence(ax,az,bx,bz){
   const d=Math.hypot(bx-ax,bz-az); const n=Math.max(1,Math.round(d/2.4)); const ang=Math.atan2(bx-ax,bz-az);
+  if(PROP.tem('cerca_madeira')){ // trechos do modelo, esticados para fechar a distância certinho
+    const H=1.25, t=PROP.tam('cerca_madeira'), k=Math.max(1,Math.round(d/(t.d*H))), L=d/k;
+    for(let i=0;i<k;i++){ const u=(i+.5)/k, x=ax+(bx-ax)*u, z=az+(bz-az)*u, y=terrainH(x,z); PROP.caixa('cerca_madeira',x,y-.05,z,ang,t.w*H,H,L+.05); }
+    for(let i=0;i<=n;i++){ const u=i/n, x=ax+(bx-ax)*u, z=az+(bz-az)*u; COL.circle(x,z,.15,terrainH(x,z)+1.1); }
+    return; }
   for(let i=0;i<=n;i++){ const t=i/n, x=ax+(bx-ax)*t, z=az+(bz-az)*t, y=terrainH(x,z); const p=Cyl(.08,.1,1.3,5,MAT.dwood); p.position.set(x,y+.6,z); p.castShadow=true; STATIC.add(p); COL.circle(x,z,.15,y+1.1); }
   for(let i=0;i<n;i++){ const t=(i+.5)/n, x=ax+(bx-ax)*t, z=az+(bz-az)*t, y=terrainH(x,z); for(const hh of [.5,.95]){ const r=Box(.06,.1,d/n,MAT.dwood); r.position.set(x,y+hh,z); r.rotation.y=ang; STATIC.add(r); } }
 }
-function crate(x,z,s=1,y){ y=y==null?groundAt(x,z):y; const c=Box(s,s,s,MAT.wood,1); c.position.set(x,y+s/2,z); c.rotation.y=R()*TAU; c.castShadow=true; STATIC.add(c); COL.circle(x,z,s*.6,y+s); return c; }
-function barrel(x,z,y){ y=y==null?groundAt(x,z):y; const c=Cyl(.42,.38,1.1,10,MAT.dwood); c.position.set(x,y+.55,z); c.castShadow=true; STATIC.add(c); COL.circle(x,z,.45,y+1.1); }
+function crate(x,z,s=1,y){ y=y==null?groundAt(x,z):y; if(PROP.alto('caixote',x,y,z,R()*TAU,s)){ COL.circle(x,z,s*.6,y+s); return; } const c=Box(s,s,s,MAT.wood,1); c.position.set(x,y+s/2,z); c.rotation.y=R()*TAU; c.castShadow=true; STATIC.add(c); COL.circle(x,z,s*.6,y+s); return c; }
+function barrel(x,z,y){ y=y==null?groundAt(x,z):y; if(PROP.alto('barril',x,y,z,R()*TAU,1.1)){ COL.circle(x,z,.45,y+1.1); return; } const c=Cyl(.42,.38,1.1,10,MAT.dwood); c.position.set(x,y+.55,z); c.castShadow=true; STATIC.add(c); COL.circle(x,z,.45,y+1.1); }
 
 /* ---------- casas (com interior acessível) ---------- */
 function house(o){
   const {x,z,w,d,rot=0} = o; const h=o.h||3.2; const fp=footprintGround(x,z,w,d,rot); const fy=fp.mx+.25;
-  const b=makeBuilder(x,z,fy,rot); const wallM=o.wall||MAT.plaster, roofM=o.roof==='thatch'?MAT.thatch:o.roof==='stone'?MAT.dstone:MAT.roof;
+  const b=makeBuilder(x,z,fy,rot); const CASA=PROP.tem('casa_aldeia');
+  // com o modelo casa_aldeia: paredes e telhado antigos viram só colisão (invisíveis) e o modelo cobre tudo
+  const wallM=CASA?OCULTO:(o.wall||MAT.plaster), roofM=CASA?OCULTO:o.roof==='thatch'?MAT.thatch:o.roof==='stone'?MAT.dstone:MAT.roof;
   // fundação e piso
-  const fh=fy-fp.mn+1; b.add(Box(w+.3,fh,d+.3,MAT.stone),0,-fh/2,0);
+  const fh=fy-fp.mn+1; b.add(Box(w+.3,fh,d+.3,CASA?OCULTO:MAT.stone),0,-fh/2,0);
   b.add(Box(w-.4,.12,d-.4,MAT.wood),0,.02,0,0,false);
   b.plat(0,0,w,d,fy+.08);
   const t=.3, dw=o.doorW||1.7, dh=2.5;
@@ -1237,18 +1247,20 @@ function house(o){
   b.add(Box(sw,h,t,wallM),-w/2+sw/2,h/2,d/2-t/2); b.box(-w/2+sw/2,d/2-t/2,sw,t,h);
   b.add(Box(sw,h,t,wallM),w/2-sw/2,h/2,d/2-t/2); b.box(w/2-sw/2,d/2-t/2,sw,t,h);
   b.add(Box(dw,h-dh,t,wallM),0,dh+(h-dh)/2,d/2-t/2);
-  b.add(Box(dw+.3,.2,.4,MAT.dwood),0,dh+.1,d/2-t/2);
+  if(!CASA){ b.add(Box(dw+.3,.2,.4,MAT.dwood),0,dh+.1,d/2-t/2);
   // janelas
   for(const side of [-1,1]){ b.add(Box(.06,.9,1.1,MAT.window),side*(w/2+.02),1.7,-d*.15,0,false); }
-  b.add(Box(1.1,.9,.06,MAT.window),-w*.3,1.7,-d/2-.02,0,false);
+  b.add(Box(1.1,.9,.06,MAT.window),-w*.3,1.7,-d/2-.02,0,false); }
   // telhado de duas águas (cumeeira no eixo x)
   const ov=.5, rh=o.roofH||d*.42, run=d/2+ov, len=Math.hypot(run,rh), ang=Math.atan2(rh,run);
   for(const s of [-1,1]){ const r=Box(w+ov*2,.18,len,roofM,2.5); r.rotation.x=s*ang; r.position.set(0,h+rh/2,s*run/2); r.castShadow=true; b.g.add(r); }
-  for(const s of [-1,1]){ const tg=new THREE.Mesh(triGeo(d,rh), wallM===MAT.plaster?MAT.dwood:wallM); tg.position.set(s*(w/2-.05),h,0); tg.rotation.y=Math.PI/2; tg.material.side=THREE.DoubleSide; b.g.add(tg); }
-  if(o.chimney!==false){ b.add(Box(.8,rh+2,.8,MAT.stone),w*.3,h+rh/2+.6,-d*.2); ANIM.push({type:'smoke', pos:b.world(w*.3,h+rh+1.7,-d*.2), rate:.6}); }
+  if(!CASA) for(const s of [-1,1]){ const tg=new THREE.Mesh(triGeo(d,rh), wallM===MAT.plaster?MAT.dwood:wallM); tg.position.set(s*(w/2-.05),h,0); tg.rotation.y=Math.PI/2; tg.material.side=THREE.DoubleSide; b.g.add(tg); }
+  // modelo casa_aldeia: a porta dele fica no lado +x, então gira -90° para cair na frente (+z) da casa
+  if(CASA){ const p=b.world(0,-.15,0); PROP.caixa('casa_aldeia',p.x,p.y,p.z,rot*Math.PI/2-Math.PI/2,d+.5,h+rh+.3,w+.5); }
+  if(o.chimney!==false && !CASA){ b.add(Box(.8,rh+2,.8,MAT.stone),w*.3,h+rh/2+.6,-d*.2); ANIM.push({type:'smoke', pos:b.world(w*.3,h+rh+1.7,-d*.2), rate:.6}); }
   // porta (abre sozinha)
-  const door=new THREE.Group(); const leaf=Box(dw-.1,dh-.05,.1,MAT.dwood,1); leaf.position.set((dw-.1)/2,dh/2,0); door.add(leaf);
-  b.dyn(door,-dw/2+.05,0,d/2-t/2); DOORS.push({obj:door, base:door.rotation.y, pos:b.world(0,0,d/2), open:0});
+  if(!CASA){ const door=new THREE.Group(); const leaf=Box(dw-.1,dh-.05,.1,MAT.dwood,1); leaf.position.set((dw-.1)/2,dh/2,0); door.add(leaf);
+  b.dyn(door,-dw/2+.05,0,d/2-t/2); DOORS.push({obj:door, base:door.rotation.y, pos:b.world(0,0,d/2), open:0}); }
   NOVEG.push({x,z,r:Math.max(w,d)*.75+2});
   o.b=b; o.fy=fy; o.door=b.world(0,0,d/2+1.2); o.inside=b.world(0,0,0);
   // interior
@@ -1270,14 +1282,16 @@ function house(o){
   return o;
 }
 const xyz = v => ({x:v.x,y:v.y,z:v.z});
+const d0 = o => o.d/2;
 
 /* ---------- a vila ---------- */
 function buildVillage(){
   const V=LOC.vila; const vy=V._h;
   // poço na praça
-  { const y=groundAt(0,112), b=makeBuilder(0,112,y,0); b.add(Cyl(1.1,1.2,.9,14,MAT.stone),0,.45,0); b.add(Cyl(.95,.95,.2,14,MAT.dark),0,.82,0,0,false);
+  { const y=groundAt(0,112), b=makeBuilder(0,112,y,0);
+    if(!PROP.alto('poco',0,y-.05,112,0,2.9)){ b.add(Cyl(1.1,1.2,.9,14,MAT.stone),0,.45,0); b.add(Cyl(.95,.95,.2,14,MAT.dark),0,.82,0,0,false);
     for(const s of [-1,1]) b.add(Box(.15,2.2,.15,MAT.dwood),s*1,1.1,0); b.add(Box(2.4,.12,.12,MAT.dwood),0,2.2,0);
-    const rf=Box(2.6,.1,1.6,MAT.roof); rf.rotation.z=.0; b.add(rf,0,2.45,0); COL.circle(0,112,1.25,y+.95);
+    const rf=Box(2.6,.1,1.6,MAT.roof); rf.rotation.z=.0; b.add(rf,0,2.45,0); } COL.circle(0,112,1.25,y+.95);
     INTER.push({id:'well', kind:'water', x:0,y:y+1,z:112, r:2.6, label:'Poço da Praça'}); NOVEG.push({x:0,z:112,r:6}); }
   const T = house({x:-17,z:104,w:13,d:10,rot:1,h:4.4,roof:'roof',interior:'tavern',doorW:2}); PTS.tavern=T;
   PTS.tavernBar=T.b.world(4.5-3,0,-5+2.9); PTS.tavernIn=T.inside; PTS.tavernDoor=T.door;
@@ -1290,7 +1304,8 @@ function buildVillage(){
   const H2=house({x:-33,z:121,w:7,d:6,rot:1,roof:'roof',interior:'home'}); PTS.h2=H2;
   const H3=house({x:24,z:139,w:6.5,d:6,rot:2,roof:'thatch',interior:'home'}); PTS.h3=H3;
   const C=house({x:-30,z:96,w:7,d:11,rot:0,h:4.2,roof:'stone',wall:MAT.stone,interior:'chapel',chimney:false}); PTS.chapel=C;
-  { const b=C.b; b.add(Box(2.2,4,2.2,MAT.stone),0,6,3.6); b.add(new THREE.Mesh(new THREE.ConeGeometry(1.8,2.6,4),MAT.dstone),0,9.3,3.6); }
+  { const b=C.b; if(PROP.tem('torre_vigia')){ const p=b.world(0,0,-d0(C)-2.2); PROP.caixa('torre_vigia',p.x,groundAt(p.x,p.z)-.2,p.z,0,3.6,11,3.6); COL.circle(p.x,p.z,1.9,99); }
+    else { b.add(Box(2.2,4,2.2,MAT.stone),0,6,3.6); b.add(new THREE.Mesh(new THREE.ConeGeometry(1.8,2.6,4),MAT.dstone),0,9.3,3.6); } }
   const BN=house({x:34,z:96,w:9,d:7,rot:3,h:4,roof:'thatch',wall:MAT.wood,interior:'barn',chimney:false,doorW:2.6}); PTS.barn=BN;
   INTER.push({id:'clue_crate', kind:'clue', ...xyz(BN.b.world(2.2,.6,-1.5)), r:3.2, label:'Caixas no armazém', quest:'sq_supplies', item:'q_crate'});
   // forja (galpão aberto)
@@ -1306,6 +1321,7 @@ function buildVillage(){
     NOVEG.push({x,z,r:7}); }
   // barracas do mercado
   for(const [x,z,c] of [[-8,118,MAT.cloth],[9,120,MAT.canvas]]){ const y=groundAt(x,z), b=makeBuilder(x,z,y,0);
+    if(PROP.alto('tenda',x,y-.05,z,x<0?.3:-.3,2.9)){ b.box(0,0,3,1.4,.9); crate(x+1.6,z+1.3,.7); barrel(x-1.7,z+1.2); continue; }
     b.add(Box(3,.9,1.4,MAT.wood),0,.45,0); b.box(0,0,3,1.4,.9); for(const [a,cc] of [[-1.4,-.6],[1.4,-.6],[-1.4,.6],[1.4,.6]]) b.add(Cyl(.06,.06,2.4,5,MAT.dwood),a,1.2,cc);
     const cv=Box(3.4,.06,1.8,c); cv.rotation.x=.25; b.add(cv,0,2.4,0); for(let i=0;i<5;i++) b.add(new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),i%2?MAT.red:MAT.leaf),-1.1+i*.55,.98,.2); }
   // postes de luz e cercas
@@ -1313,13 +1329,16 @@ function buildVillage(){
   fence(-40,86,-12,86); fence(12,86,42,86);
   for(const [x,z] of [[12,128],[13,129.2],[-22,100],[-12,99],[26,102]]) barrel(x,z);
   for(const [x,z] of [[38,100],[39,102],[-26,108],[22,92]]) crate(x,z,.9);
+  if(PROP.tem('carroca')){ PROP.chao('carroca',40,108,1.6,.4,1.2); }
+  for(const [x,z] of [[14,108],[-13,110],[20,117]]) barrel(x,z);
   // portão norte com guarda
   { const y=groundAt(0,86), b=makeBuilder(0,86,y,0); for(const s of [-1,1]){ b.add(Box(.6,5,.6,MAT.dwood),s*4,2.5,0); b.box(s*4,0,.6,.6,5); } b.add(Box(9,.6,.6,MAT.dwood),0,5,0);
-    const ban=Box(2,1.2,.05,MAT.cloth); b.add(ban,0,4,.35,0,false); torchPost(-5.5,85); torchPost(5.5,85); PTS.gate=b.world(2.4,0,-1.5); }
+    if(PROP.tem('estandarte')){ for(const s of [-1,1]) PROP.chao('estandarte',s*7.5,85.5,4,Math.PI,.3); } else { const ban=Box(2,1.2,.05,MAT.cloth); b.add(ban,0,4,.35,0,false); }
+    torchPost(-5.5,85); torchPost(5.5,85); PTS.gate=b.world(2.4,0,-1.5); }
   // fogueira da praça
   campfire(-4,108,{id:'camp_square'});
   PTS.square={x:0,z:112}; PTS.board=b2v(6,114);
-  { const y=groundAt(6,114), b=makeBuilder(6,114,y,0); for(const s of [-1,1]) b.add(Box(.15,2.2,.15,MAT.dwood),s*1,1.1,0); b.add(Box(2.4,1.3,.1,MAT.wood,1),0,1.6,0); for(let i=0;i<4;i++) b.add(Box(.4,.5,.02,MAT.canvas),-.8+i*.55,1.6,.07,0,false);
+  { const y=groundAt(6,114), b=makeBuilder(6,114,y,0); if(PROP.alto('placa_caminho',6,y,114,0,2.6)) {} else for(const s of [-1,1]) b.add(Box(.15,2.2,.15,MAT.dwood),s*1,1.1,0); if(!PROP.tem('placa_caminho')){ b.add(Box(2.4,1.3,.1,MAT.wood,1),0,1.6,0); for(let i=0;i<4;i++) b.add(Box(.4,.5,.02,MAT.canvas),-.8+i*.55,1.6,.07,0,false); }
     INTER.push({id:'board', kind:'board', x:6,y:y+1.6,z:114, r:2.4, label:'Quadro de Avisos'}); COL.circle(6,114,.5,99); }
 }
 const b2v = (x,z)=>({x,z});
@@ -1376,35 +1395,49 @@ function buildLake(){
 function buildTower(){
   const L=LOC.torre, y=groundAt(L.x,L.z), b=makeBuilder(L.x,L.z,y,0);
   const seg=12, r=3.6;
-  for(let i=0;i<seg;i++){ const a=i/seg*TAU; if(i===3) continue; const hh=6+((i*37)%5)*1.8+(i>6?-3:0); const w=Box(1.95,hh,.9,MAT.stone); w.position.set(Math.cos(a)*r,hh/2,Math.sin(a)*r); w.rotation.y=-a+Math.PI/2; w.castShadow=true; b.g.add(w);
+  for(let i=0;i<seg;i++){ const a=i/seg*TAU; if(i===3) continue; const hh=6+((i*37)%5)*1.8+(i>6?-3:0);
+    if(PROP.tem('muro_pedra')) muro(L.x+Math.cos(a)*r,y-.3,L.z+Math.sin(a)*r,-a+Math.PI/2,2.05,hh+.3,1);
+    else { const w=Box(1.95,hh,.9,MAT.stone); w.position.set(Math.cos(a)*r,hh/2,Math.sin(a)*r); w.rotation.y=-a+Math.PI/2; w.castShadow=true; b.g.add(w); }
     const [cx,cz]=[L.x+Math.cos(a)*r, L.z+Math.sin(a)*r]; COL.circle(cx,cz,1,y+hh); }
   for(let i=0;i<5;i++) crate(L.x+(R()-.5)*3, L.z+(R()-.5)*3+1, .5+R()*.4);
-  for(let i=0;i<6;i++){ const s=new THREE.Mesh(new THREE.DodecahedronGeometry(.4+R()*.5,0),MAT.stone); s.position.set(L.x+6+(R()-.5)*6, y+.2, L.z+(R()-.5)*6); STATIC.add(s); }
+  if(PROP.tem('arco_ruina')) PROP.chao('arco_ruina',L.x+7,L.z+2,4.2,1.2,.8);
+  else for(let i=0;i<6;i++){ const s=new THREE.Mesh(new THREE.DodecahedronGeometry(.4+R()*.5,0),MAT.stone); s.position.set(L.x+6+(R()-.5)*6, y+.2, L.z+(R()-.5)*6); STATIC.add(s); }
   INTER.push({id:'chest_tower', kind:'chest', x:L.x-1.2,y:y+.5,z:L.z-1.5, r:2.2, label:'Baú escondido sob os escombros', loot:[['q_map2',1],['gem_amber',1],['p_hp',2]], gold:35, secretFlag:'map2'});
   chestMesh(L.x-1.2,L.z-1.5,y);
   NOVEG.push({x:L.x,z:L.z,r:7});
 }
-function chestMesh(x,z,y,rot=0){ const b=makeBuilder(x,z,y,rot); b.add(Box(1.1,.6,.7,MAT.wood,1),0,.3,0); const lid=Box(1.12,.18,.72,MAT.dwood,1); b.add(lid,0,.68,0); b.add(Box(.15,.2,.05,MAT.gold),0,.5,.37); COL.circle(x,z,.6,y+.8); return b; }
+function chestMesh(x,z,y,rot=0){ const b=makeBuilder(x,z,y,rot);
+  if(PROP.alto('bau',x,y,z,rot*Math.PI/2+Math.PI/2,.8)){ COL.circle(x,z,.6,y+.8); return b; }
+  b.add(Box(1.1,.6,.7,MAT.wood,1),0,.3,0); const lid=Box(1.12,.18,.72,MAT.dwood,1); b.add(lid,0,.68,0); b.add(Box(.15,.2,.05,MAT.gold),0,.5,.37); COL.circle(x,z,.6,y+.8); return b; }
 
 /* ---------- cemitério e cripta ---------- */
 function buildCemetery(){
   const L=LOC.cemit, y=L._h; const half=20;
-  const wallSeg=(ax,az,bx,bz)=>{ const len=Math.hypot(bx-ax,bz-az); const m=Box(len,1.3,.5,MAT.stone,1.5); const cx=(ax+bx)/2, cz=(az+bz)/2; m.position.set(cx,terrainH(cx,cz)+.55,cz); m.rotation.y=-Math.atan2(bz-az,bx-ax); m.castShadow=true; STATIC.add(m);
+  const wallSeg=(ax,az,bx,bz)=>{ const len=Math.hypot(bx-ax,bz-az); const cx=(ax+bx)/2, cz=(az+bz)/2, ry=-Math.atan2(bz-az,bx-ax);
+    if(PROP.tem('muro_pedra')){ const k=Math.max(1,Math.round(len/4.5)); for(let i=0;i<k;i++){ const u=(i+.5)/k, px=ax+(bx-ax)*u, pz=az+(bz-az)*u; muro(px,terrainH(px,pz)-.2,pz,ry,len/k+.1,1.6,.6); } }
+    else { const m=Box(len,1.3,.5,MAT.stone,1.5); m.position.set(cx,terrainH(cx,cz)+.55,cz); m.rotation.y=ry; m.castShadow=true; STATIC.add(m); }
     COL.box(Math.min(ax,bx)-.25,Math.max(ax,bx)+.25,Math.min(az,bz)-.25,Math.max(az,bz)+.25,terrainH(cx,cz)+1.2); };
   wallSeg(L.x-half,L.z-half,L.x+half,L.z-half); wallSeg(L.x-half,L.z+half,L.x-3,L.z+half); wallSeg(L.x+3,L.z+half,L.x+half,L.z+half);
   wallSeg(L.x-half,L.z-half,L.x-half,L.z+half); wallSeg(L.x+half,L.z-half,L.x+half,L.z+half);
   const r=rng(44);
   for(let i=0;i<46;i++){ const x=L.x-16+(i%8)*4+(r()-.5), z=L.z-14+Math.floor(i/8)*4.4+(r()-.5); if(Math.hypot(x-L.x-10,z-L.z+10)<6) continue;
     const gy=terrainH(x,z); const kind=r();
+    if(PROP.tem('lapide')){ PROP.alto('lapide',x,gy-.05,z,(r()-.5)*.4,1.1+r()*.4); COL.circle(x,z,.45,gy+1.2); continue; }
     if(kind<.6){ const t=Box(.8,1.1+r()*.5,.22,MAT.stone,1); t.position.set(x,gy+.5,z); t.rotation.set((r()-.5)*.2,(r()-.5)*.3,(r()-.5)*.2); t.castShadow=true; STATIC.add(t); }
     else { const a=Box(.15,1.5,.15,MAT.dstone); a.position.set(x,gy+.75,z); STATIC.add(a); const c=Box(.8,.15,.15,MAT.dstone); c.position.set(x,gy+1.1,z); STATIC.add(c); }
     const mound=Box(.9,.2,1.8,MAT.dark); mound.material=MAT.rock; mound.position.set(x,gy+.05,z+1.1); STATIC.add(mound);
     COL.circle(x,z,.45,gy+1.2); }
   // mausoléu / cripta (entrada da masmorra)
   const mx=L.x+10, mz=L.z-11, my=terrainH(mx,mz); const b=makeBuilder(mx,mz,my,0);
-  b.add(Box(7,4.5,6,MAT.dstone),0,2.25,-.5); b.box(0,-.5,7,6,4.5);
+  b.box(0,-.5,7,6,4.5);
+  if(PROP.tem('muro_pedra') && PROP.tem('arco_ruina')){ // mausoléu com os muros e o arco do Vitor
+    muro(mx,my-.2,mz-3.3,0,7.4,5,1); muro(mx-3.3,my-.2,mz-.5,Math.PI/2,6,5,1); muro(mx+3.3,my-.2,mz-.5,Math.PI/2,6,5,1);
+    const p=b.world(0,0,2.6); PROP.caixa('arco_ruina',p.x,my-.2,p.z,0,6.6,5.4,1.6);
+    b.add(Box(6.6,.5,6,MAT.dstone),0,4.6,-.5);
+  } else {
+  b.add(Box(7,4.5,6,MAT.dstone),0,2.25,-.5);
   b.add(new THREE.Mesh(new THREE.ConeGeometry(5,2.4,4),MAT.dstone),0,5.7,-.5).rotation.y=Math.PI/4;
-  for(const s of [-1,1]) b.add(Cyl(.35,.4,4,8,MAT.stone),s*2,2,3); b.add(Box(5,.6,1,MAT.stone),0,4.2,3);
+  for(const s of [-1,1]) b.add(Cyl(.35,.4,4,8,MAT.stone),s*2,2,3); b.add(Box(5,.6,1,MAT.stone),0,4.2,3); }
   b.add(Box(2.4,3.2,.1,MAT.dark),0,1.6,2.56,0,false);
   const p=glowSprite(0x7c3aed,4,.5); p.position.copy(b.world(0,1.6,2.8)); scene.add(p);
   INTER.push({id:'crypt', kind:'portal', to:'dungeon', ...xyz(b.world(0,1,3.6)), r:2.8, label:'Cripta de Valdren'});
@@ -1421,13 +1454,15 @@ function buildBattlefield(){
   for(let i=0;i<34;i++){ const a=r()*TAU, d=r()*L.r*.9; const x=L.x+Math.cos(a)*d, z=L.z+Math.sin(a)*d; const y=terrainH(x,z); const k=r();
     if(k<.35){ const s=Box(.08,1.3,.02,MAT.metal); s.position.set(x,y+.5,z); s.rotation.set((r()-.5)*.5,r()*3,(r()-.5)*.5); STATIC.add(s); const gd=Box(.35,.05,.06,MAT.metal); gd.position.set(x,y+1.1,z); gd.rotation.copy(s.rotation); STATIC.add(gd); }
     else if(k<.55){ const sh=Cyl(.45,.45,.06,12,MAT.dwood); sh.position.set(x,y+.1,z); sh.rotation.set(Math.PI/2+(r()-.5)*.6,0,r()*3); STATIC.add(sh); }
+    else if(k<.72 && PROP.tem('estandarte')){ PROP.alto('estandarte',x,y-.05,z,r()*TAU,3.4); COL.circle(x,z,.15,99); }
     else if(k<.72){ const p=Cyl(.06,.06,4,5,MAT.dwood); p.position.set(x,y+2,z); p.rotation.z=(r()-.5)*.3; STATIC.add(p); const f=Box(1.2,.9,.02,MAT.blackcloth); f.position.set(x+.6,y+3.4,z); f.userData.keep=false; STATIC.add(f); COL.circle(x,z,.15,99); }
     else if(k<.85){ for(let j=0;j<3;j++){ const bone=Box(.08,.5,.08,MAT.bone); bone.position.set(x+(r()-.5),y+.05,z+(r()-.5)); bone.rotation.set(Math.PI/2,r()*3,0); STATIC.add(bone);} const sk=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),MAT.bone); sk.position.set(x,y+.12,z); STATIC.add(sk); }
+    else if(PROP.tem('carroca')){ PROP.alto('carroca',x,y-.05,z,r()*TAU,1.6); COL.circle(x,z,1.3,y+1.2); }
     else { const c=Box(2.6,.8,1.4,MAT.dwood); c.position.set(x,y+.6,z); c.rotation.set(0,r()*3,.25); c.castShadow=true; STATIC.add(c); const wh=Cyl(.6,.6,.12,12,MAT.dwood); wh.rotation.x=Math.PI/2; wh.position.set(x+.8,y+.4,z+.8); STATIC.add(wh); COL.circle(x,z,1.3,y+1.2); }
   }
   // tenda rasgada com o diário
   const x=L.x+4, z=L.z+3, y=terrainH(x,z); const b=makeBuilder(x,z,y,0);
-  const tent=new THREE.Mesh(new THREE.ConeGeometry(2.6,3,4,1,true),MAT.canvas); tent.rotation.y=Math.PI/4; b.add(tent,0,1.5,0); COL.circle(x,z,1.7,y+2.5);
+  if(!PROP.alto('tenda',x,y-.05,z,.8,3)){ const tent=new THREE.Mesh(new THREE.ConeGeometry(2.6,3,4,1,true),MAT.canvas); tent.rotation.y=Math.PI/4; b.add(tent,0,1.5,0); } COL.circle(x,z,1.7,y+2.5);
   b.add(Box(.6,.25,.4,MAT.dwood),2.4,.12,1); INTER.push({id:'soldier_journal', kind:'clue', x:x+2.4,y:y+.4,z:z+1, r:2.4, label:'Bolsa de um soldado', quest:'mq', item:'q_journal'});
   campfire(L.x-8,L.z-6,{id:'camp_battle'}); FIRES[FIRES.length-1].on=false;
   NOVEG.push({x:L.x,z:L.z,r:L.r});
@@ -1436,7 +1471,8 @@ function buildBattlefield(){
 /* ---------- ruínas (com passagem secreta) ---------- */
 function buildRuins(){
   const L=LOC.ruinas, y=L._h; const r=rng(17);
-  const seg=(x,z,w,h,ry)=>{ const m=Box(w,h,1.2,MAT.stone); m.position.set(x,terrainH(x,z)+h/2-.2,z); m.rotation.y=ry; m.castShadow=true; STATIC.add(m);
+  const seg=(x,z,w,h,ry)=>{ if(PROP.tem('muro_pedra')) muro(x,terrainH(x,z)-.2,z,ry,w,h,1.2);
+    else { const m=Box(w,h,1.2,MAT.stone); m.position.set(x,terrainH(x,z)+h/2-.2,z); m.rotation.y=ry; m.castShadow=true; STATIC.add(m); }
     const c=Math.abs(Math.cos(ry)), s=Math.abs(Math.sin(ry)); const hw=(w*c+1.2*s)/2, hd=(w*s+1.2*c)/2; COL.box(x-hw,x+hw,z-hd,z+hd,terrainH(x,z)+h-.2); };
   // salão em ruínas 24x18
   const cx=L.x, cz=L.z;
@@ -1445,19 +1481,25 @@ function buildRuins(){
   for(let i=0;i<6;i++){ if(i===2||i===3) continue; seg(cx-10+i*4,cz+9,3.8,1.5+r()*3,0); }
   // parede do fundo com passagem secreta
   seg(cx-9,cz-9,6,6,0); seg(cx+9,cz-9,6,5,0); seg(cx-3.2,cz-9,1.8,6,0); seg(cx+3.2,cz-9,1.8,6,0);
-  const secret=Box(4.6,5.8,1.2,MAT.stone); secret.position.set(cx,y+2.7,cz-9); secret.castShadow=true; scene.add(secret);
+  let secret=Box(4.6,5.8,1.2,MAT.stone); secret.position.set(cx,y+2.7,cz-9); secret.castShadow=true;
+  { const m=PROP.mesh('muro_pedra'); if(m){ const t=PROP.tam('muro_pedra'); m.scale.set(1.2/t.w,5.8,4.6/t.d); m.rotation.y=Math.PI/2; const g=new THREE.Group(); m.position.y=-2.9; g.add(m); g.position.copy(secret.position); secret=g; } }
+  scene.add(secret);
   const secretCol=COL.box(cx-2.3,cx+2.3,cz-9.6,cz-8.4,y+6,y-2);
   // câmara secreta atrás da parede
   seg(cx-3.4,cz-13,1.2,4,Math.PI/2); seg(cx+3.4,cz-13,1.2,4,Math.PI/2); seg(cx-3.4,cz-12,1.2,4,Math.PI/2); seg(cx+3.4,cz-12,1.2,4,Math.PI/2); seg(cx,cz-16,8,4,0);
   chestMesh(cx,cz-13.5,terrainH(cx,cz-13.5));
   INTER.push({id:'chest_ruins', kind:'chest', x:cx,y:terrainH(cx,cz-13.5)+.5,z:cz-13.5, r:2.2, label:'Baú do Tesouro Real', loot:[['q_map1',1],['goldcup',1],['p_hp2',1]], gold:60, secretFlag:'map1'});
   // alavanca escondida atrás de uma coluna
-  for(let i=0;i<7;i++){ const px=cx-8+i*2.7, pz=cz+(i%2?3:-3); const h=i%3===0?1.5:5.5; const col=Cyl(.55,.65,h,10,MAT.stone); col.position.set(px,terrainH(px,pz)+h/2,pz); col.castShadow=true; STATIC.add(col); COL.circle(px,pz,.65,terrainH(px,pz)+h); }
-  const fallen=Cyl(.55,.55,5,10,MAT.stone); fallen.rotation.z=Math.PI/2; fallen.position.set(cx+5,y+.5,cz+6); STATIC.add(fallen); COL.box(cx+2.5,cx+7.5,cz+5.4,cz+6.6,y+1);
+  for(let i=0;i<7;i++){ const px=cx-8+i*2.7, pz=cz+(i%2?3:-3); const h=i%3===0?1.5:5.5;
+    if(PROP.tem('arco_ruina') && i%3!==0){ if(i%2) PROP.caixa('arco_ruina',px,terrainH(px,pz)-.1,pz,0,2.6,h,1.1); else muro(px,terrainH(px,pz)-.1,pz,0,1.4,h,1.2); }
+    else if(PROP.tem('muro_pedra')) muro(px,terrainH(px,pz)-.1,pz,0,1.4,h,1.2);
+    else { const col=Cyl(.55,.65,h,10,MAT.stone); col.position.set(px,terrainH(px,pz)+h/2,pz); col.castShadow=true; STATIC.add(col); }
+    COL.circle(px,pz,.65,terrainH(px,pz)+h); }
+  if(PROP.tem('muro_pedra')) muro(cx+5,y-.3,cz+6,0,5,1.3,1.1); else { const fallen=Cyl(.55,.55,5,10,MAT.stone); fallen.rotation.z=Math.PI/2; fallen.position.set(cx+5,y+.5,cz+6); STATIC.add(fallen); } COL.box(cx+2.5,cx+7.5,cz+5.4,cz+6.6,y+1);
   const lx=cx+11.2, lz=cz-7.5; const lv=new THREE.Group(); const base=Box(.4,.3,.2,MAT.metal); lv.add(base); const arm=Box(.08,.7,.08,MAT.metal); arm.position.y=.35; lv.add(arm); lv.position.set(lx,terrainH(lx,lz)+1.4,lz); lv.rotation.z=.5; scene.add(lv);
   INTER.push({id:'lever', kind:'lever', x:lx,y:terrainH(lx,lz)+1.4,z:lz, r:2.2, label:'Pedra solta com uma alavanca', obj:lv, secret, secretCol});
   // estátua quebrada e piso
-  const st=Box(1.4,3.4,1,MAT.stone); st.position.set(cx-6,y+1.7,cz-4); STATIC.add(st); COL.circle(cx-6,cz-4,.9,y+3.4);
+  if(!PROP.tem('estandarte')){ const st=Box(1.4,3.4,1,MAT.stone); st.position.set(cx-6,y+1.7,cz-4); STATIC.add(st); } else PROP.chao('estandarte',cx-6,cz-4,3.6,.4); COL.circle(cx-6,cz-4,.9,y+3.4);
   const fl=Box(22,.15,16,MAT.stone,3); fl.position.set(cx,y+.02,cz); fl.receiveShadow=true; STATIC.add(fl);
   torchPost(cx-4,cz+11,2.4); torchPost(cx+4,cz+11,2.4);
   NOVEG.push({x:cx,z:cz,r:22});
@@ -1467,12 +1509,17 @@ function buildRuins(){
 /* ---------- acampamento dos bandidos ---------- */
 function buildBanditCamp(){
   const L=LOC.acamp; const y=L._h;
-  for(let i=0;i<26;i++){ const a=i/26*TAU; if(Math.abs(angDiff(a,.35))<.32) continue; const x=L.x+Math.cos(a)*20, z=L.z+Math.sin(a)*20; const h=3+((i*13)%3)*.4; const p=Cyl(.25,.3,h,6,MAT.dwood); p.position.set(x,terrainH(x,z)+h/2-.2,z); p.castShadow=true; STATIC.add(p); const tip=new THREE.Mesh(new THREE.ConeGeometry(.3,.5,6),MAT.dwood); tip.position.set(x,terrainH(x,z)+h,z); STATIC.add(tip); COL.circle(x,z,.75,99); }
-  for(const [ox,oz,ry] of [[-8,-6,0],[6,-9,1],[-10,6,2],[9,7,.5]]){ const x=L.x+ox, z=L.z+oz, ty=terrainH(x,z); const t=new THREE.Mesh(new THREE.ConeGeometry(2.4,2.8,4,1,true),ox<0?MAT.canvas:MAT.cloth); t.position.set(x,ty+1.4,z); t.rotation.y=ry; t.castShadow=true; STATIC.add(t); COL.circle(x,z,1.6,ty+2.4); }
+  for(let i=0;i<26;i++){ const a=i/26*TAU; if(Math.abs(angDiff(a,.35))<.32) continue; const x=L.x+Math.cos(a)*20, z=L.z+Math.sin(a)*20; const h=3+((i*13)%3)*.4;
+    if(PROP.tem('cerca_madeira')){ const t=PROP.tam('cerca_madeira'); PROP.caixa('cerca_madeira',x,terrainH(x,z)-.1,z,-a,t.w*2.2,2.2,4.9); COL.circle(x,z,.75,99); continue; }
+    const p=Cyl(.25,.3,h,6,MAT.dwood); p.position.set(x,terrainH(x,z)+h/2-.2,z); p.castShadow=true; STATIC.add(p); const tip=new THREE.Mesh(new THREE.ConeGeometry(.3,.5,6),MAT.dwood); tip.position.set(x,terrainH(x,z)+h,z); STATIC.add(tip); COL.circle(x,z,.75,99); }
+  for(const [ox,oz,ry] of [[-8,-6,0],[6,-9,1],[-10,6,2],[9,7,.5]]){ const x=L.x+ox, z=L.z+oz, ty=terrainH(x,z);
+    if(PROP.alto('tenda',x,ty-.05,z,ry,2.9)){ COL.circle(x,z,1.6,ty+2.4); continue; }
+    const t=new THREE.Mesh(new THREE.ConeGeometry(2.4,2.8,4,1,true),ox<0?MAT.canvas:MAT.cloth); t.position.set(x,ty+1.4,z); t.rotation.y=ry; t.castShadow=true; STATIC.add(t); COL.circle(x,z,1.6,ty+2.4); }
   campfire(L.x,L.z,{id:'camp_bandit'}); torchPost(L.x+16,L.z+9); torchPost(L.x+13,L.z+14);
   for(let i=0;i<6;i++) crate(L.x-4+(i%3)*1.1,L.z+10+Math.floor(i/3)*1.1,1);
   // torre de vigia
-  { const x=L.x+12, z=L.z-12, ty=terrainH(x,z), b=makeBuilder(x,z,ty,0); for(const [a,c] of [[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]]){ b.add(Cyl(.15,.18,5,6,MAT.dwood),a,2.5,c); COL.circle(x+a,z+c,.2,99); } b.add(Box(3,.2,3,MAT.wood),0,5,0); const r=new THREE.Mesh(new THREE.ConeGeometry(2.3,1.4,4),MAT.thatch); r.rotation.y=Math.PI/4; b.add(r,0,6.6,0); }
+  if(PROP.tem('torre_vigia')){ const x=L.x+12, z=L.z-12; PROP.chao('torre_vigia',x,z,7.5,.3); COL.circle(x,z,1.9,99); }
+  else { const x=L.x+12, z=L.z-12, ty=terrainH(x,z), b=makeBuilder(x,z,ty,0); for(const [a,c] of [[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]]){ b.add(Cyl(.15,.18,5,6,MAT.dwood),a,2.5,c); COL.circle(x+a,z+c,.2,99); } b.add(Box(3,.2,3,MAT.wood),0,5,0); const r=new THREE.Mesh(new THREE.ConeGeometry(2.3,1.4,4),MAT.thatch); r.rotation.y=Math.PI/4; b.add(r,0,6.6,0); }
   const cx=L.x-6, cz=L.z-12; chestMesh(cx,cz,terrainH(cx,cz));
   INTER.push({id:'chest_garrek', kind:'chest', x:cx,y:terrainH(cx,cz)+.5,z:cz, r:2.2, label:'Baú do Garrek', lock:'k_garrek', loot:[['w_shadow',1],['gem_ruby',1],['p_hp2',2]], gold:120});
   INTER.push({id:'clue_ledger', kind:'clue', x:L.x+7,y:terrainH(L.x+7,L.z-7)+.6,z:L.z-7, r:2.2, label:'Papéis sobre um barril', quest:'sq_supplies', item:'q_ledger'});
@@ -1532,13 +1579,15 @@ function buildForest(){
 /* ---------- encruzilhada ---------- */
 function buildCrossroad(){
   const L=LOC.encruz, y=L._h, b=makeBuilder(L.x+3,L.z+3,groundAt(L.x+3,L.z+3),0);
-  b.add(Cyl(.12,.14,3,6,MAT.dwood),0,1.5,0); COL.circle(L.x+3,L.z+3,.2,99);
+  COL.circle(L.x+3,L.z+3,.2,99);
   const dirs=[['Fortaleza',0],['Campo',Math.PI/2],['Ruínas',-2.4],['Ponte Velha',Math.PI]];
-  dirs.forEach(([n,a],i)=>{ const s=Box(1.4,.3,.06,MAT.wood,1); s.position.set(Math.sin(a)*.6,2.6-i*.35,Math.cos(a)*-.6); s.rotation.y=a+Math.PI/2; b.g.add(s); });
+  if(PROP.alto('placa_caminho',L.x+3,b.y,L.z+3,.6,3.2)){} else { b.add(Cyl(.12,.14,3,6,MAT.dwood),0,1.5,0); dirs.forEach(([n,a],i)=>{ const s=Box(1.4,.3,.06,MAT.wood,1); s.position.set(Math.sin(a)*.6,2.6-i*.35,Math.cos(a)*-.6); s.rotation.y=a+Math.PI/2; b.g.add(s); }); }
   INTER.push({id:'sign', kind:'sign', x:L.x+3,y:y+2,z:L.z+3, r:2.4, label:'Placa da Encruzilhada'});
   // carroça do viajante
   const cb=makeBuilder(L.x-7,L.z+2,groundAt(L.x-7,L.z+2),1);
-  cb.add(Box(2.2,.9,3.6,MAT.wood),0,1,0); cb.box(0,0,2.2,3.6,1.6);
+  cb.box(0,0,2.2,3.6,1.6);
+  if(PROP.alto('carroca',L.x-7,cb.y,L.z+2,Math.PI/2,1.7)){ PTS.traveler=cb.world(0,0,-2.6); return; }
+  cb.add(Box(2.2,.9,3.6,MAT.wood),0,1,0);
   const cov=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,3.4,12,1,true,0,Math.PI),MAT.canvas); cov.rotation.z=Math.PI/2; cov.rotation.y=Math.PI/2; cb.add(cov,0,1.5,0);
   for(const [a,c] of [[-1.15,-1.1],[1.15,-1.1],[-1.15,1.1],[1.15,1.1]]){ const w=Cyl(.5,.5,.12,12,MAT.dwood); w.rotation.z=Math.PI/2; cb.add(w,a,.5,c); }
   PTS.traveler=cb.world(0,0,-2.6);
@@ -1548,13 +1597,21 @@ function buildCrossroad(){
 function buildFortress(){
   const L=LOC.fortaleza, y=L._h, cx=L.x, cz=L.z;
   const minx=cx-40, maxx=cx+40, minz=cz-30, maxz=cz+30, H=10, T=2.4;
-  const wall=(x0,z0,x1,z1)=>{ const w=Math.max(x1-x0,T), d=Math.max(z1-z0,T); const m=Box(w,H+14,d,MAT.dstone,3); m.position.set((x0+x1)/2,y+H/2-1-7,(z0+z1)/2); m.castShadow=true; STATIC.add(m);
+  const MURO=PROP.tem('muro_pedra');
+  const wall=(x0,z0,x1,z1)=>{ const w=Math.max(x1-x0,T), d=Math.max(z1-z0,T);
     COL.box((x0+x1)/2-w/2,(x0+x1)/2+w/2,(z0+z1)/2-d/2,(z0+z1)/2+d/2,y+H);
+    if(MURO){ // trechos do muro do Vitor, com 12 m de altura, saindo de baixo do chão
+      const len=Math.max(w,d), ao=w>d, k=Math.max(1,Math.round(len/14));
+      for(let i=0;i<k;i++){ const u=(i+.5)/k; const px=ao?x0+(x1-x0)*u:(x0+x1)/2, pz=ao?(z0+z1)/2:z0+(z1-z0)*u; muro(px,y-2.5,pz,ao?0:Math.PI/2,len/k+.3,H+3,T+.6); }
+      return; }
+    const m=Box(w,H+14,d,MAT.dstone,3); m.position.set((x0+x1)/2,y+H/2-1-7,(z0+z1)/2); m.castShadow=true; STATIC.add(m);
     // ameias
     const n=Math.floor(Math.max(w,d)/2.4); for(let i=0;i<n;i++){ if(i%2) continue; const t=i/(n-1||1); const bx=x0+(x1-x0)*t, bz=z0+(z1-z0)*t; const bm=Box(1.2,1.2,T,MAT.dstone); bm.position.set(w>d?bx:(x0+x1)/2,y+H-.4,w>d?(z0+z1)/2:bz); if(w<=d) bm.rotation.y=Math.PI/2; STATIC.add(bm); } };
   wall(minx,minz,maxx,minz); wall(minx,minz,minx,maxz); wall(maxx,minz,maxx,maxz);
   wall(minx,maxz,cx-5,maxz); wall(cx+5,maxz,maxx,maxz);
-  for(const [tx,tz] of [[minx,minz],[maxx,minz],[minx,maxz],[maxx,maxz],[cx-7,maxz],[cx+7,maxz]]){ const tw=Cyl(4,4.8,29,12,MAT.dstone); tw.position.set(tx,y+6.5-7,tz); tw.castShadow=true; STATIC.add(tw); COL.circle(tx,tz,4.6,y+15);
+  for(const [tx,tz] of [[minx,minz],[maxx,minz],[minx,maxz],[maxx,maxz],[cx-7,maxz],[cx+7,maxz]]){
+    if(PROP.tem('torre_vigia')){ PROP.caixa('torre_vigia',tx,y-2,tz,0,10,19,10); COL.circle(tx,tz,4.6,y+15); continue; }
+    const tw=Cyl(4,4.8,29,12,MAT.dstone); tw.position.set(tx,y+6.5-7,tz); tw.castShadow=true; STATIC.add(tw); COL.circle(tx,tz,4.6,y+15);
     const cap=new THREE.Mesh(new THREE.ConeGeometry(5,5,10),MAT.dstone); cap.position.set(tx,y+16.5,tz); STATIC.add(cap); }
   // portão (levadiço)
   const gate=new THREE.Group(); for(let i=0;i<7;i++){ const bar=Box(.25,8,.25,MAT.metal); bar.position.set(-3.6+i*1.2,4,0); gate.add(bar); } for(let j=0;j<4;j++){ const bar=Box(8.4,.25,.25,MAT.metal); bar.position.set(0,1+j*2.2,0); gate.add(bar); }
@@ -1562,9 +1619,17 @@ function buildFortress(){
   const gateCol=COL.box(cx-5,cx+5,maxz-1.4,maxz+1.4,y+12);
   INTER.push({id:'fort_gate', kind:'gate', x:cx,y:y+2,z:maxz+2.6, r:4, label:'Portão da Fortaleza', obj:gate, col:gateCol, baseY:y-.2});
   // fortaleza interna (torre de menagem)
-  const kx=cx, kz=minz+10; const keep=Box(28,30,14,MAT.dstone,3); keep.position.set(kx,y+5,kz); keep.castShadow=true; STATIC.add(keep); COL.box(kx-14,kx+14,kz-7,kz+7,y+20);
+  const kx=cx, kz=minz+10; COL.box(kx-14,kx+14,kz-7,kz+7,y+20);
+  if(MURO && PROP.tem('torre_vigia')){ // torre de menagem: quatro muros altos e duas torres
+    muro(kx,y-2,kz+7,0,28,22,2.4); muro(kx,y-2,kz-7,0,28,22,2.4); muro(kx-14,y-2,kz,Math.PI/2,14,22,2.4); muro(kx+14,y-2,kz,Math.PI/2,14,22,2.4);
+    const tampa=Box(28,1,14,MAT.dstone,3); tampa.position.set(kx,y+19.6,kz); STATIC.add(tampa);
+    for(const s of [-1,1]){ PROP.caixa('torre_vigia',kx+s*13,y-2,kz,0,7,32,7); COL.circle(kx+s*13,kz,3,y+28); }
+    if(PROP.tem('arco_ruina')) PROP.caixa('arco_ruina',kx,y-.2,kz+7.6,0,6,7,1.6);
+  } else {
+  const keep=Box(28,30,14,MAT.dstone,3); keep.position.set(kx,y+5,kz); keep.castShadow=true; STATIC.add(keep);
   const roof=new THREE.Mesh(new THREE.ConeGeometry(15,10,4),MAT.dstone); roof.rotation.y=Math.PI/4; roof.position.set(kx,y+25,kz); STATIC.add(roof);
   for(const s of [-1,1]){ const sp=Cyl(2.6,3,38,10,MAT.dstone); sp.position.set(kx+s*13,y+9,kz); STATIC.add(sp); COL.circle(kx+s*13,kz,3,y+28); const c=new THREE.Mesh(new THREE.ConeGeometry(3.4,6,8),MAT.dstone); c.position.set(kx+s*13,y+31,kz); STATIC.add(c); }
+  }
   const door=Box(4,6,.2,MAT.dark); door.position.set(kx,y+3,kz+7.05); STATIC.add(door);
   // altar do Coração Sombrio
   const al=Box(2.4,1.1,1.6,MAT.dstone); al.position.set(kx,y+.55,kz+10); al.castShadow=true; STATIC.add(al); COL.box(kx-1.2,kx+1.2,kz+9.2,kz+10.8,y+1.1);
@@ -1576,7 +1641,7 @@ function buildFortress(){
   PTS.dragon={x:cx, z:cz+2}; PTS.fortGate={x:cx, z:maxz+5};
   // braseiros e estandartes
   for(const [bx,bz] of [[cx-6,maxz+5],[cx+6,maxz+5],[cx-14,cz+10],[cx+14,cz+10],[cx-14,cz-8],[cx+14,cz-8]]){ const yy=groundAt(bx,bz); const st=Cyl(.5,.3,1.1,8,MAT.metal); st.position.set(bx,yy+.55,bz); STATIC.add(st); COL.circle(bx,bz,.5,yy+1.1); addFire(new THREE.Vector3(bx,yy+1.15,bz),1.1,{power:2.6,range:18}); }
-  for(const s of [-1,1]){ const ban=Box(2.6,6,.06,MAT.blackcloth); ban.position.set(cx+s*9,y+5,maxz+1.3); STATIC.add(ban); }
+  for(const s of [-1,1]){ if(PROP.alto('estandarte',cx+s*9,y-.1,maxz+2.4,0,6.5)) continue; const ban=Box(2.6,6,.06,MAT.blackcloth); ban.position.set(cx+s*9,y+5,maxz+1.3); STATIC.add(ban); }
   const fl=Box(78,.2,58,MAT.dstone,3); fl.position.set(cx,y+.02,cz); fl.receiveShadow=true; STATIC.add(fl);
   NOVEG.push({x:cx,z:cz,r:55});
 }
@@ -1649,7 +1714,7 @@ function buildWorld(progress){
     ['Fortaleza Sombria', ()=>buildFortress()],
     ['Catacumbas', ()=>buildDungeon()],
     ['Vegetação', ()=>placeVegetation()],
-    ['Otimizando', ()=>{ WORLD.batches=batchStatic(); }]
+    ['Otimizando', ()=>{ PROP.monta(); WORLD.batches=batchStatic(); }]
   ];
   return steps;
 }
@@ -1663,11 +1728,18 @@ function buildWorld(progress){
    versão reduzida antiga (vegetacao/pinheiro.bin). De longe: a versão leve
    antiga (_lo); a distância da troca se ajusta ao peso do .glb.
    ========================================================================== */
+// lê um atributo compactado (KHR_mesh_quantization, normalizado) como número real:
+// o three r128 não desfaz a normalização em getX()
+function leAttr(A){ if(!A) return null; const a=A.array, it=A.itemSize; let k=1;
+  if(A.normalized){ k = a instanceof Int8Array?127: a instanceof Uint8Array?255: a instanceof Int16Array?32767: a instanceof Uint16Array?65535: 1; }
+  return (i,c)=>Math.max(-1, a[i*it+c]/k); }
 function mergeGLB(root){
   root.updateMatrixWorld(true);
   const groups=[]; const byMat=new Map(); let tris=0;
   root.traverse(o=>{ if(!o.isMesh) return; const g0=o.geometry; const mats=[].concat(o.material);
-    let g=g0.index? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(o.matrixWorld); if(!g.attributes.normal) g.computeVertexNormals();
+    let g=g0.index? g0.toNonIndexed() : g0.clone();
+    for(const nm of ['position','normal','uv','color']){ const A=g.attributes[nm]; if(A && (A.normalized || !(A.array instanceof Float32Array))){ const f=leAttr(A), n=A.count, it=A.itemSize, out=new Float32Array(n*it); for(let i=0;i<n;i++) for(let c=0;c<it;c++) out[i*it+c]=f(i,c); g.setAttribute(nm,new THREE.BufferAttribute(out,it)); } }
+    g.applyMatrix4(o.matrixWorld); if(!g.attributes.normal) g.computeVertexNormals(); else g.attributes.normal.array.length && g.normalizeNormals();
     const ranges = g0.groups && g0.groups.length && Array.isArray(o.material) ? g0.groups : [{start:0,count:g.attributes.position.count,materialIndex:0}];
     for(const rg of ranges){ const m=mats[rg.materialIndex||0]||mats[0]; if(!byMat.has(m)){ byMat.set(m,groups.length); groups.push({m,parts:[]}); }
       groups[byMat.get(m)].parts.push({g, start:rg.start, count:Math.min(rg.count, g.attributes.position.count-rg.start)}); } });
@@ -1725,7 +1797,8 @@ const VEGM = {
   },
   // lê os .glb de vegetação antes de montar o mundo (geo() precisa deles na hora)
   async loadGLB(){
-    const names=new Set(); for(const vs of Object.values(this.KINDS)) for(const v of vs) names.add(v[0]); for(const v of this.DECOR) names.add(v[0]);
+    const names=new Set(); for(const vs of Object.values(this.KINDS)) for(const v of vs){ names.add(v[0]); names.add(v[0]+'_lo'); } for(const v of this.DECOR) names.add(v[0]);
+    for(const n of PROP.NOMES) names.add(n);
     // um de cada vez: abrir vários juntos estoura a memória do celular
     for(const n of [...names].filter(n=>ASSETS.isModel(n))){
       try{ await this.readGLB(n); }catch(err){ console.error('vegetação',n,err); ASSETS.errors[n]=String(err&&err.message||err).slice(0,80); }
@@ -1803,7 +1876,8 @@ const VEGM = {
         const hiG=this.geo(name,H); const G=this.glb[name];
         // de longe: versão leve antiga; sem ela, o próprio .glb se for leve, senão some de longe
         const loG=this.geo(name+'_lo',H) || (!G || G.tris<=3000 ? hiG : null);
-        const R=G ? Math.max(28, Math.min(this.R, this.R*Math.sqrt(12000/Math.max(1,G.tris)))) : this.R;
+        // com a versão de longe (_lo) do pacote, a detalhada só aparece perto
+        const R=G ? (this.glb[name+'_lo'] ? 32 : Math.max(28, Math.min(this.R, this.R*Math.sqrt(12000/Math.max(1,G.tris))))) : this.R;
         const mk=g=>{ const im=new THREE.InstancedMesh(g,this.mat(t,g),items.length); im.castShadow=cast; im.receiveShadow=true; im.frustumCulled=false; im.count=0; scene.add(im); return im; };
         const M=new Float32Array(items.length*16);
         items.forEach((it,i)=>{ d.position.set(it.x,it.y,it.z); d.rotation.set(0,it.ry,0); d.scale.setScalar(it.s); d.updateMatrix(); M.set(d.matrix.elements,i*16); });
@@ -1825,13 +1899,49 @@ const VEGM = {
       S.hi.count=h; S.hi.instanceMatrix.needsUpdate=true; if(S.lo){ S.lo.count=l; S.lo.instanceMatrix.needsUpdate=true; }
     }
   },
-  update(px,pz){ if(this.sets.length && Math.hypot(px-this.lx,pz-this.lz)>6) this.refresh(px,pz); },
+  update(px,pz){ if(this.sets.length && Math.hypot(px-this.lx,pz-this.lz)>6) this.refresh(px,pz); if(Math.hypot(px-(this.px||1e9),pz-(this.pz||1e9))>10){ this.px=px; this.pz=pz; PROP.update(px,pz); } },
 };
 
 /* ---- 05_models.js ---- */
 /* ============================================================
    MODELOS 3D: humanoides, quadrúpedes, aranha, dragão, armas
    ============================================================ */
+/* ---------- objetos e construções com os modelos do Vitor (pacote de gráficos) ----------
+   Cada modelo vem do .glb com altura 1 e base no chão (mergeGLB). Sem o arquivo baixado,
+   quem chama usa a forma antiga como reserva. */
+const PROP={
+  NOMES:'barril caixote bau fogueira poste_tocha cerca_madeira carroca poco placa_caminho tenda estandarte lapide casa_aldeia muro_pedra torre_vigia arco_ruina'.split(' '),
+  mats:{}, n:0, lotes:new Map(), grupos:[], BLOCO:60, LONGE:170,
+  SEM_SOMBRA:['barril','caixote','bau','fogueira','lapide','poste_tocha','estandarte','placa_caminho','cerca_madeira'], // pequenos: sombra não compensa
+  tem(n){ return !!VEGM.glb[n]; },
+  tam(n){ return VEGM.glb[n].size; },          // {w,d} com altura 1
+  mat(n){ return this.mats[n]||(this.mats[n]=VEGM.mat('prop',{userData:{glb:n}})); },
+  mesh(n){ if(!this.tem(n)) return null; const m=new THREE.Mesh(VEGM.glb[n].geo,this.mat(n)); m.castShadow=true; m.receiveShadow=true; return m; },
+  // tamanho exato em metros: W no eixo x do modelo, H de altura, D no eixo z do modelo
+  // guarda para desenhar junto (um lote por modelo a cada bloco de 60 m); devolve true
+  caixa(n,x,y,z,ry,W,H,D){ if(!this.tem(n)) return null; const t=this.tam(n);
+    const k=n+'|'+Math.floor(x/this.BLOCO)+','+Math.floor(z/this.BLOCO);
+    if(!this.lotes.has(k)) this.lotes.set(k,{n,L:[]}); this.lotes.get(k).L.push([x,y,z,ry||0,W/t.w,H,D/t.d,Math.max(W,H,D)]); this.n++; return true; },
+  // no fim do carregamento: cria as malhas em lote (a geometria é a mesma, só muda a posição de cada um)
+  monta(){ const d=new THREE.Object3D();
+    for(const {n,L} of this.lotes.values()){ const G=VEGM.glb[n].geo; const g=new THREE.BufferGeometry();
+      for(const a in G.attributes) g.setAttribute(a,G.attributes[a]); // mesmos dados na placa de vídeo
+      const im=new THREE.InstancedMesh(g,this.mat(n),L.length); let cx=0,cz=0,cy=0;
+      L.forEach((t,i)=>{ d.position.set(t[0],t[1],t[2]); d.rotation.set(0,t[3],0); d.scale.set(t[4],t[5],t[6]); d.updateMatrix(); im.setMatrixAt(i,d.matrix); cx+=t[0]; cy+=t[1]; cz+=t[2]; });
+      cx/=L.length; cy/=L.length; cz/=L.length; let r=0; for(const t of L) r=Math.max(r,Math.hypot(t[0]-cx,t[1]-cy,t[2]-cz)+t[7]);
+      g.boundingSphere=new THREE.Sphere(new THREE.Vector3(cx,cy,cz),r); // para o corte do que está fora da tela
+      im.castShadow=!this.SEM_SOMBRA.includes(n); im.receiveShadow=true; scene.add(im); this.grupos.push({im,x:cx,z:cz,r}); }
+    this.lotes.clear(); },
+  // lotes longe do jogador não são desenhados
+  update(px,pz){ for(const G of this.grupos){ const v=Math.hypot(G.x-px,G.z-pz)-G.r<this.LONGE; if(G.im.visible!==v) G.im.visible=v; } },
+  // proporção original, pela altura
+  alto(n,x,y,z,ry,H){ const t=this.tem(n)&&this.tam(n); return t ? this.caixa(n,x,y,z,ry,t.w*H,H,t.d*H) : null; },
+  chao(n,x,z,H,ry,col){ const y=groundAt(x,z); const m=this.alto(n,x,y,z,ry==null?R()*TAU:ry,H); if(m && col) COL.circle(x,z,col,y+H); return m; },
+};
+// material invisível: as formas antigas ficam só como colisão quando o modelo novo existe
+const OCULTO=new THREE.MeshBasicMaterial({visible:false});
+// muro_pedra no lugar de uma caixa (len no eixo x da caixa girada ry): o comprimento do modelo é o eixo z dele
+function muro(x,y,z,ry,len,h,esp){ return PROP.caixa('muro_pedra',x,y,z,ry+Math.PI/2,esp,h,len); }
 function stdMat(c,o={}){ return new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.75}, o)); }
 /* ---------- texturas de material (metal martelado, couro, tecido) ---------- */
 const MTEX={};

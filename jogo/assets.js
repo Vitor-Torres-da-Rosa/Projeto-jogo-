@@ -55,6 +55,7 @@ const ASSETS = {
     try{ if(!this.seguro && typeof AppPacote!=='undefined') for(const f of JSON.parse(AppPacote.lista())){ const ext=f.nome.split('.').pop();
       const folder=ext==='mp3'?'musica':ext==='glb'?'modelos':'texturas', k=this.key(folder,f.nome);
       if(this.files[k] && /\.glb$/i.test(this.files[k]) && !this.pack[k]) continue;
+      if(/^chao_/.test(k) && ext==='glb') continue; // chão: a textura do .glb vem recortada, fica a foto
       this.files[k]='pacote/'+f.nome; this.pack[k]=f.bytes; } }catch(e){ console.warn('pacotes extras', e); }
     try{ const r=await fetch('modelos/ajustes.json',{cache:'no-store'}); if(r.ok) Object.assign(this.adjust, await r.json()); }catch(e){}
     if(!this.seguro){ try{ await this.loadLocal(); }catch(e){ console.warn('arquivos do aparelho', e); } }

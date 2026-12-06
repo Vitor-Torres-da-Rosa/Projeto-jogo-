@@ -4781,11 +4781,11 @@ const DOF = {
         fragmentShader:`#include <packing>
           uniform sampler2D tC, tB, tD; uniform float cn, cf, f0, f1, h0, h1, hk; uniform vec3 hc; varying vec2 vUv;
           void main(){ float d=texture2D(tD,vUv).x; float z=-perspectiveDepthToViewZ(d,cn,cf);
-            float k=smoothstep(f0,f1,z)*.92; vec3 c=mix(texture2D(tC,vUv).rgb, texture2D(tB,vUv).rgb, k);
+            float k=smoothstep(f0,f1,z)*.6; vec3 c=mix(texture2D(tC,vUv).rgb, texture2D(tB,vUv).rgb, k);
             // neblina do ar: o que está longe perde cor e contraste e clareia na cor do céu (o céu em si fica como está)
             float n = d<.99999 ? smoothstep(h0,h1,z) : 0.0;
             float l = dot(c, vec3(.299,.587,.114));
-            c = mix(c, vec3(l), n*.45);
+            c = mix(c, vec3(l), n*.3);
             c = mix(c, hc, n*hk);
             gl_FragColor=vec4(c,1.0);
           }`, toneMapped:false }); // a cena já sai com o tom de cor aplicado (three r128)
@@ -4803,11 +4803,11 @@ const DOF = {
     if(w!==this.w||h!==this.h){ this.w=w; this.h=h; this.rt.setSize(w,h); this.a.setSize(w>>sb,h>>sb); this.b.setSize(w>>sb,h>>sb); }
     try{
       renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene,camera);
-      const bu0=this.blur.uniforms; bu0.cn.value=camera.near; bu0.cf.value=camera.far; bu0.f0.value=Q.view*.08; bu0.f1.value=Q.view*.5; this.quad.material=this.blur;
-      this.blur.uniforms.t.value=this.rt.texture; this.blur.uniforms.dir.value.set(1.6/(w>>sb),0); renderer.setRenderTarget(this.a); renderer.render(this.cena,this.cam);
-      this.blur.uniforms.t.value=this.a.texture; this.blur.uniforms.dir.value.set(0,1.6/(h>>sb)); renderer.setRenderTarget(this.b); renderer.render(this.cena,this.cam);
-      const u=this.fim.uniforms, bu=this.blur.uniforms; u.tB.value=this.b.texture; u.cn.value=camera.near; u.cf.value=camera.far; u.f0.value=Q.view*.08; u.f1.value=Q.view*.5;
-      u.hc.value.copy(scene.fog.color).lerp(SKY.hemi?SKY.hemi.color:scene.fog.color,.25); u.h0.value=Q.view*.1; u.h1.value=Q.view*.9; u.hk.value=.36;
+      const bu0=this.blur.uniforms; bu0.cn.value=camera.near; bu0.cf.value=camera.far; bu0.f0.value=Q.view*.18; bu0.f1.value=Q.view*.95; this.quad.material=this.blur;
+      this.blur.uniforms.t.value=this.rt.texture; this.blur.uniforms.dir.value.set(1.1/(w>>sb),0); renderer.setRenderTarget(this.a); renderer.render(this.cena,this.cam);
+      this.blur.uniforms.t.value=this.a.texture; this.blur.uniforms.dir.value.set(0,1.1/(h>>sb)); renderer.setRenderTarget(this.b); renderer.render(this.cena,this.cam);
+      const u=this.fim.uniforms, bu=this.blur.uniforms; u.tB.value=this.b.texture; u.cn.value=camera.near; u.cf.value=camera.far; u.f0.value=Q.view*.18; u.f1.value=Q.view*.95;
+      u.hc.value.copy(scene.fog.color).lerp(SKY.hemi?SKY.hemi.color:scene.fog.color,.25); u.h0.value=Q.view*.15; u.h1.value=Q.view*1.1; u.hk.value=.22;
       this.quad.material=this.fim; renderer.setRenderTarget(null); renderer.render(this.cena,this.cam);
       return true;
     }catch(e){ console.warn('desfoque',e); this.ok=false; renderer.setRenderTarget(null); return false; }

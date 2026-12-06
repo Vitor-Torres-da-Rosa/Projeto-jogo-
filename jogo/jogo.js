@@ -630,12 +630,14 @@ const SHOPS = {
    MOTOR: renderer, qualidade, texturas procedurais, helpers de geometria, colisão
    ============================================================ */
 const SETTINGS_KEY='cdf_settings_v3';
-const DEFAULT_SETTINGS={quality: IS_TOUCH?'high':'ultra', sens:1, invertY:false, lookStick:false, touchScale:1, touchAlpha:.85, vol:.8, music:.55, fov:72, dayLen:720, showFps:false};
+const DEFAULT_SETTINGS={quality: IS_TOUCH?'medium':'ultra', sens:1, invertY:false, lookStick:false, touchScale:1, touchAlpha:.85, vol:.8, music:.55, fov:72, dayLen:720, showFps:false};
 const SET = Object.assign({}, DEFAULT_SETTINGS, store.get(SETTINGS_KEY, {}));
+// uma vez só: no celular, quem estava em Alta/Ultra passa para Média (Alta travava)
+if(IS_TOUCH && !store.get('cdf_q_mig2',false)){ if(SET.quality==='high'||SET.quality==='ultra') SET.quality='medium'; store.set('cdf_q_mig2',true); store.set(SETTINGS_KEY,SET); }
 const QUALITY = {
-  low:   {pr:1,   shadow:1024, shadows:true,  view:150, grass:.25, trees:.6, lights:3, refl:0,   rain:500,  clouds:6, grama:0},
-  medium:{pr:1.5, shadow:1024, shadows:true,  view:210, grass:.55, trees:.85, lights:5, refl:64, rain:1200, clouds:10, grama:6},
-  high:  {pr:2,   shadow:2048, shadows:true,  view:290, grass:1,   trees:1,  lights:8, refl:128, rain:2400, clouds:14, grama:9},
+  low:   {pr:.85, shadow:512,  shadows:false, view:130, grass:.25, trees:.5, lights:2, refl:0,   rain:300,  clouds:4, grama:0},
+  medium:{pr:1.25,shadow:1024, shadows:true,  view:200, grass:.55, trees:.8, lights:4, refl:0,  rain:900, clouds:8, grama:5},
+  high:  {pr:1.75,shadow:2048, shadows:true,  view:280, grass:1,   trees:1,  lights:7, refl:96, rain:2000, clouds:12, grama:8},
   ultra: {pr:3,   shadow:4096, shadows:true,  view:340, grass:1.6, trees:1,  lights:10, refl:256, rain:3000, clouds:16, grama:12}
 };
 let Q = QUALITY[SET.quality]||QUALITY.medium;
@@ -1232,14 +1234,19 @@ const GRAMA={ on:false, NB:240, VAR:3, MAXR:13, cx:1e9, cz:1e9,
     if(VEG.grass) VEG.grass.visible=false; // os tufos antigos saem
   },
   camadas(){ if(!this.im) return; this.R=Math.min(this.MAXR,Q.grama||0); this.U.uR.value=this.R*2; this.im.visible=this.R>0; this.cx=1e9; },
+  cache:new Map(),
   update(px,pz,force){
     this.U.uC.value.set(px,pz); if(!this.R) return;
     const cx=Math.floor(px), cz=Math.floor(pz); if(!force && cx===this.cx && cz===this.cz) return; this.cx=cx; this.cz=cz;
     const R=this.R, R2=R*2, d=new THREE.Object3D(); const cnt=this.ims.map(()=>0), cnt2=this.longe.map(()=>0);
     for(let j=-R2-1;j<=R2;j++) for(let i=-R2-1;i<=R2;i++){ const x=cx+i+.5, z=cz+j+.5; const dist=Math.hypot(x-px,z-pz); if(dist>R2+.8) continue;
       // grama no terreno todo: só não nasce na estrada, na água, em rocha íngreme e dentro das construções
-      const h=terrainH(x,z); let v=(1-smooth(4.2,2.6,roadDist(x,z)))*(1-smooth(WATER_Y+.9,WATER_Y+.35,h))*(1-smooth(.75,1.05,slopeAt(x,z)))*(.55+.45*smooth(.2,.6,grassAt(x,z)));
-      if(v>.05) for(const o of NOVEG){ if(o.r<10 && Math.hypot(x-o.x,z-o.z)<o.r*.7){ v=0; break; } }
+      // o terreno não muda: cada célula é calculada uma vez só e guardada (andar não recalcula tudo de novo)
+      const ck=(cx+i)*65536+(cz+j); let c=this.cache.get(ck);
+      if(!c){ const h=terrainH(x,z); let v=(1-smooth(4.2,2.6,roadDist(x,z)))*(1-smooth(WATER_Y+.9,WATER_Y+.35,h))*(1-smooth(.75,1.05,slopeAt(x,z)))*(.55+.45*smooth(.2,.6,grassAt(x,z)));
+        if(v>.05) for(const o of NOVEG){ if(o.r<10 && Math.hypot(x-o.x,z-o.z)<o.r*.7){ v=0; break; } }
+        c=[h,v]; if(this.cache.size>60000) this.cache.clear(); this.cache.set(ck,c); }
+      const h=c[0], v=c[1];
       if(v<.05) continue;
       const hs=Math.sin((x*12.9898+z*78.233))*43758.5453, fr=hs-Math.floor(hs); const q=Math.floor(fr*4), vi=Math.floor(fr*997)%this.VAR;
       const mc=.5+.5*Math.sin(x*.37+Math.sin(z*.21)*2.3)*Math.cos(z*.29+Math.sin(x*.17)*1.7); d.position.set(x,h-.02,z); d.rotation.set(0,q*Math.PI/2,0); d.scale.set(1,(.45+.45*v)*(.55+.75*mc),1); d.updateMatrix();
@@ -3045,6 +3052,7 @@ let uidSeq=1;
 const xpNeed = l => 60 + l*l*25;
 
 function newPlayer(cls, name){
+  if(!CLASSES[cls]) cls='warrior';
   const C=CLASSES[cls];
   P = { name:name||'Viajante', cls, level:1, xp:0, attrPts:0, skillPts:0, attr:Object.assign({},C.attr), skills:new Set(C.skills), abilities:[C.ability], abilityIdx:0, abilityCd:{},
     prof:{blades:{l:1,x:0},archery:{l:1,x:0},magic:{l:1,x:0},alchemy:{l:1,x:0},smithing:{l:1,x:0}},
@@ -3799,7 +3807,7 @@ function loadGame(){
   for(const gr of GROUPS){ if(gr.unique && G.flags['dead_'+gr.unique]){ gr.cleared=true; } }
   applyWorldFlags(); refreshViewmodel(); return true;
 }
-function saveInfo(){ const d=store.get(SAVE_KEY,null); if(!d||d.v!==2) return null; return `${d.name} · ${CLASSES[d.cls].name} nível ${d.level} · Dia ${d.day}`; }
+function saveInfo(){ const d=store.get(SAVE_KEY,null); if(!d||d.v!==2) return null; if(!CLASSES[d.cls]) return null; return `${d.name} · ${CLASSES[d.cls].name} nível ${d.level} · Dia ${d.day}`; }
 function clockStr(){ const h=Math.floor(G.hour), m=Math.floor((G.hour-h)*60); return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'); }
 
 /* ---------- diálogos dos NPCs ---------- */
@@ -4067,7 +4075,7 @@ const UI = {
   closeMenu(){ if(!this.open) return; this.open=false; $('menu').hidden=true; (P.bag||[]).forEach(b=>b.isNew=false); HUD.bagNew=false; this.sel=null; HUD.dirty=true; if(!this.isOpen()) { G.paused=false; this.relock(); } },
   setTab(t){ this.tab=t; document.querySelectorAll('#m-tabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t)); for(const v of ['inv','char','skills','map','journal','settings']) $('v-'+v).hidden=v!==t; if(t==='journal') HUD.jourNew=false; this.render(); },
   render(){ if(!this.open) return; this.renderHead(); ({inv:renderInv,char:renderChar,skills:renderSkills,map:renderMap,journal:renderJournal,settings:renderSettings})[this.tab](); },
-  renderHead(){ setText('m-name',P.name+' · '+CLASSES[P.cls].name); setText('m-sub',`Nível ${P.level} · ${P.xp} / ${xpNeed(P.level)} XP`); $('m-xp').style.transform=`scaleX(${P.xp/xpNeed(P.level)})`; setText('m-atk',weaponDmg()); setText('m-def',P.S.def); setText('m-gold',fmt(P.gold)); setIcon($('m-crest'),CLASSES[P.cls].icon);
+  renderHead(){ if(!P) return; if(!CLASSES[P.cls]) P.cls='warrior'; setText('m-name',P.name+' · '+CLASSES[P.cls].name); setText('m-sub',`Nível ${P.level} · ${P.xp} / ${xpNeed(P.level)} XP`); $('m-xp').style.transform=`scaleX(${P.xp/xpNeed(P.level)})`; setText('m-atk',weaponDmg()); setText('m-def',P.S.def); setText('m-gold',fmt(P.gold)); setIcon($('m-crest'),CLASSES[P.cls].icon);
     $('tdot-char').hidden=!P.attrPts; $('tdot-skills').hidden=!P.skillPts; },
   openTrade(mode, shopId){ if(!G.playing) return; this.tradeMode=mode; this.shopId=shopId; this.tradeTab=0; this.tradeSel=null; $('trade').hidden=false; G.paused=true; if(document.pointerLockElement) document.exitPointerLock(); INPUT.keys={}; renderTrade(); },
   closeTrade(){ $('trade').hidden=true; if(!this.isOpen()){ G.paused=false; this.relock(); } },
@@ -4256,7 +4264,7 @@ function renderSettings(){
 }
 function applySettings(){
   store.set(SETTINGS_KEY,SET);
-  const nq=QUALITY[SET.quality]; if(nq!==Q){ Q=nq; renderer.setPixelRatio(Math.min(devicePixelRatio||1,Q.pr)); if(SKY.sun){ SKY.sun.shadow.mapSize.set(Q.shadow,Q.shadow); if(SKY.sun.shadow.map){ SKY.sun.shadow.map.dispose(); SKY.sun.shadow.map=null; } } camera.far=Q.view*1.5; camera.updateProjectionMatrix(); applyVegQuality(); if(GRAMA.on) GRAMA.camadas(); LIGHT_POOL.forEach((l,i)=>l.visible=i<Q.lights); }
+  const nq=QUALITY[SET.quality]; if(nq!==Q){ Q=nq; renderer.setPixelRatio(Math.min(devicePixelRatio||1,Q.pr)); if(SKY.sun){ SKY.sun.shadow.mapSize.set(Q.shadow,Q.shadow); if(SKY.sun.shadow.map){ SKY.sun.shadow.map.dispose(); SKY.sun.shadow.map=null; } } SKY.sun.castShadow=Q.shadows; camera.far=Q.view*1.5; camera.updateProjectionMatrix(); applyVegQuality(); if(GRAMA.on) GRAMA.camadas(); LIGHT_POOL.forEach((l,i)=>l.visible=i<Q.lights); }
   document.documentElement.style.setProperty('--touch-scale',SET.touchScale); document.documentElement.style.setProperty('--touch-alpha',SET.touchAlpha);
   document.body.classList.toggle('nolook',!SET.lookStick); document.body.classList.toggle('lookon',!!SET.lookStick);
   AUDIO.setVolume(SET.vol); AUDIO.setMusic(SET.music);
@@ -4675,6 +4683,7 @@ function beginGame(){
 
 /* ---------- laço ---------- */
 let last=performance.now(), saveT=90, slowT=0, fogT=0, tgtT=0, titleA=0;
+let titleSkip=0;
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(.05,(now-last)/1000); last=now;
@@ -4687,6 +4696,8 @@ function frame(now){
     camera.position.copy(P_TITLE.pos); camera.lookAt(0,4,108);
     if(!P) { G.hour=17.2; P_TITLE.yaw=0; }
     const saveP=P; P=(P&&P.pos)?P:P_TITLE; updateSky(dt); updateFires(dt); updateAnim(dt); updateLights(dt,1-smooth(-.08,.22,Math.sin((G.hour-6)/12*Math.PI))); updateParticles(dt); P=saveP;
+    if(!$('class-select').hidden) return; // a escolha de classe cobre a tela toda: o mundo atrás não precisa ser desenhado
+    if(IS_TOUCH && (titleSkip=(titleSkip+1)%2)) return; // no título, metade dos quadros basta
     renderer.render(scene,camera); return;
   }
   if(!frozen){
@@ -5031,7 +5042,7 @@ NET.initUI();
 /* mostra o primeiro erro na tela (ajuda a mandar print quando algo quebra) */
 window.addEventListener('error',e=>{ if(window.__errShown || !e.message || /Script error/.test(e.message)) return; window.__errShown=1;
   const d=document.createElement('div'); d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:999;background:#3a0e0c;color:#ffd9d3;border:1px solid #c33;padding:8px 10px;font:12px/1.4 monospace;pointer-events:auto';
-  d.textContent='Erro: '+e.message+' · linha '+(e.lineno||'?')+' (toque para fechar)'; d.onclick=()=>d.remove(); document.body.appendChild(d); });
+  d.textContent='Erro: '+e.message+' · '+String(e.filename||'').split('/').pop()+' linha '+(e.lineno||'?')+' (toque para fechar)'; d.onclick=()=>d.remove(); document.body.appendChild(d); });
 
 /* ---- 12_life.js ---- */
 /* =====================================================================

@@ -70,12 +70,19 @@ const PACOTE = {
     const it=this.lista.find(x=>x.nome===nome); if(!it) return;
     if(!this.app()){ this.erro='Baixar pacotes funciona no app Android.'; this.render(); return; }
     if(this.estado[nome]) return;
-    if(AppPacote.baixar(it.url, it.nome)){ this.estado[nome]={fase:'fila', feito:0, total:it.bytes}; }
+    if(AppPacote.baixar(it.url, it.nome)){ this.estado[nome]={fase:'fila', feito:0, total:it.bytes}; this.vigia(); }
     else this.estado[nome]={fase:'erro', msg:'nome inválido'};
     this.render();
   },
   baixarTudo(){ for(const it of this.lista){ const s=this.situacao(it); if(s==='falta'||s==='velho'||s==='erro'){ delete this.estado[it.nome]; this.baixar(it.nome); } } },
-  cancelar(){ if(this.app()) AppPacote.cancelar(); },
+  cancelar(){ if(this.app()) AppPacote.cancelar(); for(const n in this.estado) if(this.estado[n].fase!=='erro') delete this.estado[n]; this.render(); },
+  // garantia: confere a pasta do celular enquanto houver download, mesmo se o aviso do app se perder
+  vigia(){ if(this._vig) return; this._vig=setInterval(()=>{
+      const ativos=Object.keys(this.estado).filter(n=>/fila|baixando/.test(this.estado[n].fase));
+      if(!ativos.length){ clearInterval(this._vig); this._vig=0; return; }
+      this.lerBaixados(); let mudou=false;
+      for(const n of ativos){ const it=this.lista.find(x=>x.nome===n); if(it && this.baixados[n]===it.bytes){ delete this.estado[n]; this.mudou=mudou=true; } }
+      if(mudou) this.render(); },1500); },
   apagar(nome){ if(this.app() && AppPacote.apagar(nome)){ delete this.baixados[nome]; this.mudou=true; } this.render(); },
   apagarTudo(){ for(const n of Object.keys(this.baixados)) this.apagar(n); },
   // chamado pelo app Android durante o download
@@ -155,4 +162,5 @@ const PACOTE = {
     document.head.appendChild(st);
   }
 };
+window.PACOTE=PACOTE; // o app Android chama window.PACOTE.evento (const sozinho não fica em window)
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', ()=>PACOTE.init()); else PACOTE.init();

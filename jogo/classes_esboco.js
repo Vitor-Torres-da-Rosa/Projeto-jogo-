@@ -70,6 +70,21 @@
 .hs-model .sw.arte{width:30px;height:30px;transform:none;border-radius:50%;border:0;background-color:#000;background-position:50% 13%;background-size:320%;background-repeat:no-repeat;box-shadow:0 0 0 2px #120b06,0 0 0 3px #7a5a28}
 .hs-model.sel .sw.arte{box-shadow:0 0 0 2px #120b06,0 0 0 3px #ffd27a,0 0 10px rgba(255,170,60,.6)}
 @media (max-height:430px){ #esc .esc-d{display:none} #esc .esc-base{min-height:0;padding-top:16px} #esc .esc-base small{margin-top:2px} }
+/* passo 2 cabendo inteiro na tela (celular deitado): herói inteiro à esquerda, nome e botões sempre visíveis */
+#class-select:not([hidden]):not(.passo1){position:fixed;inset:0;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(6px,1.6vh,12px);margin:0;max-width:none;width:auto;overflow:hidden;
+  padding:max(8px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
+  background:linear-gradient(180deg,rgba(6,5,4,.6),rgba(6,5,4,.93)),url(imagens/tela_inicial.jpg) 50% 30%/cover;animation:escFade .3s ease-out}
+#class-select:not(.passo1)>.eyebrow{display:none}
+#class-select:not(.passo1) h2{margin:0;font-size:clamp(18px,5vh,30px);line-height:1.1;text-align:center}
+#class-select:not(.passo1) .hero-stage{margin:0;min-height:0;height:100%;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+#class-select:not(.passo1) .hs-view{min-height:0;height:100%}
+#class-select:not(.passo1) .hs-info{min-height:0;overflow:auto;padding:clamp(8px,2vh,16px) 16px clamp(8px,2vh,16px) 0}
+#class-select:not(.passo1) .name-row{margin:0;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:nowrap}
+#class-select:not(.passo1) .name-row input{min-width:0;flex:0 1 240px}
+.hs-view .hs-arte{object-fit:contain;object-position:50% 50%;animation:none}
+.hs-view.com-arte .hs-hint{display:none}
+@media (max-height:500px){ #class-select:not(.passo1) .hs-sub{display:none} #class-select:not(.passo1) .hs-name{font-size:22px} #class-select:not(.passo1) .name-row .btn{min-height:38px;padding-top:6px;padding-bottom:6px} #class-select:not(.passo1) .name-row input{height:38px} }
+@media (max-width:640px) and (orientation:portrait){ #class-select:not(.passo1) .hero-stage{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto} #class-select:not(.passo1) .name-row{flex-wrap:wrap} }
 @keyframes escFade{from{opacity:0}}
 @keyframes escLuz{0%,100%{opacity:.7}50%{opacity:1}}
 @keyframes escZoom{from{transform:scale(1)}to{transform:scale(1.07)}}

@@ -4052,7 +4052,9 @@ function updateHUD(dt){
   $('buffs').querySelectorAll('.tm').forEach(el=>{ const b=P.buffs.find(x=>x.key===el.dataset.k); if(b) el.textContent=Math.ceil(b.t)+'s'; });
   // alvo de interação
   const t=G.target; const pr=SYS.promptFor(t);
-  if(pr){ $('prompt').hidden=false; setText('prompt-title',pr.title); $('prompt-title').style.color=pr.color||''; $('prompt-cmp').innerHTML=pr.sub||''; $('prompt-sub').innerHTML=(G.touch?'Toque em ✋ para ':'<kbd>E</kbd> ')+pr.act.toLowerCase(); $('t-interact').hidden=false; }
+  const avisoVelho = t && t.kind==='horse' && HORSE.mounted && performance.now()-(HORSE.avisoT||0)>2000;
+  if(pr && avisoVelho){ $('prompt').hidden=true; $('t-interact').hidden=false; }
+  else if(pr){ $('prompt').hidden=false; setText('prompt-title',pr.title); $('prompt-title').style.color=pr.color||''; $('prompt-cmp').innerHTML=pr.sub||''; $('prompt-sub').innerHTML=(G.touch?'Toque em ✋ para ':'<kbd>E</kbd> ')+pr.act.toLowerCase(); $('t-interact').hidden=false; }
   else { $('prompt').hidden=true; $('t-interact').hidden=true; }
   // chefe
   const boss=ENEMIES.find(e=>!e.dead && e.def.boss && e.aggro && e.zone===G.zone && e.pos.distanceTo(P.pos)<60);
@@ -4607,12 +4609,12 @@ function updateSky(dt){
   if(dungeon){ sun.intensity=0; SKY.hemi.intensity=.22; SKY.hemi.color.setHex(0x8a7cb8); SKY.hemi.groundColor.setHex(0x1a1410); SKY.amb.intensity=.32; SKY.amb.color.setHex(0x3a3550);
     scene.fog.color.copy(COLS.fogDungeon); scene.fog.density=.045; renderer.toneMappingExposure=1.25; }
   else {
-    sun.intensity = sunDir.y>-.05 ? 1.9*day*cloudDim : .32*smooth(-.05,.3,moonDir.y);
+    sun.intensity = sunDir.y>-.05 ? 1.9*day*cloudDim : .6*smooth(-.05,.3,moonDir.y);
     sun.color.copy(sunDir.y>-.05 ? U.sunCol.value : _c3.setHex(0x9fb4e0));
-    SKY.hemi.intensity=.18+day*.5*cloudDim; SKY.hemi.color.copy(_c3.setHex(0x26324a).lerp(COLS.hemiDay,day)); SKY.hemi.groundColor.setHex(0x3a3020);
-    SKY.amb.intensity=.14+night*.12; SKY.amb.color.setHex(night>.5?0x2a3450:0x404858);
+    SKY.hemi.intensity=.42+day*.26*cloudDim; SKY.hemi.color.copy(_c3.setHex(0x4a5c84).lerp(COLS.hemiDay,day)); SKY.hemi.groundColor.setHex(0x3a3020);
+    SKY.amb.intensity=.14+night*.3; SKY.amb.color.setHex(night>.5?0x46557a:0x404858);
     scene.fog.color.copy(_c2).multiplyScalar(.92); scene.fog.density = (.0045 + WEATHER.fog*.014 + night*.002)*(210/Q.view);
-    renderer.toneMappingExposure = 1.05 + night*.25;
+    renderer.toneMappingExposure = 1.05 + night*.45;
   }
   scene.background.copy(dungeon?COLS.fogDungeon:_c2);
   MAT.window.emissiveIntensity = dungeon?0: night*1.6;
@@ -5108,10 +5110,23 @@ const LIFE = {
   selfRig(){ const key=P.cls+'|'+P.model; if(this.self && this.selfKey===key) return this.self; if(this.self) scene.remove(this.self.group);
     this.self=createHumanoid(classLook(P.cls,P.model).look,1); this.self.group.rotation.order='YXZ'; this.selfKey=key; scene.add(this.self.group); return this.self; },
   swimCam(dt){
-    const want = P.swim && !P.dead ? 1 : 0; this.tp += (want-this.tp)*Math.min(1,dt*(want?3:5));
+    const ride = HORSE.mounted && G.zone==='world' && !P.dead;
+    const want = (P.swim || ride) && !P.dead ? 1 : 0; this.tp += (want-this.tp)*Math.min(1,dt*(want?3:5));
     const R = this.tp>.02 ? this.selfRig() : this.self; if(R) R.group.visible=this.tp>.02;
     if(this.tp<=.02) return;
     const fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw), t=G.t;
+    if(ride && !P.swim){
+      // montado: o herói sentado na sela, câmera atrás e um pouco acima (como nadando)
+      R.group.position.set(P.pos.x+fx*.1, P.pos.y+1.05, P.pos.z+fz*.1); R.group.rotation.set(0, P.yaw+Math.PI, 0);
+      try{ humanoidPose(R,{phase:0, amp:0, dt, t, atk:P.swingT>.18?'windup':P.swingT>0?'strike':'', block:P.blocking}); }catch(e){}
+      R.lL.rotation.x=-.9; R.rL.rotation.x=-.9; R.lL.rotation.z=-.35; R.rL.rotation.z=.35; if(R.lL.userData.shin){ R.lL.userData.shin.rotation.x=1.3; R.rL.userData.shin.rotation.x=1.3; }
+      const k=this.tp, back=6.2*k, up=1.3*k;
+      camera.position.x-=fx*back; camera.position.z-=fz*back; camera.position.y+=up;
+      const floor=groundAt(camera.position.x,camera.position.z,camera.position.y+5)+.6; if(camera.position.y<floor) camera.position.y=floor;
+      camera.rotation.x = P.pitch*(1-k) + (P.pitch*.6-.2)*k;
+      return;
+    }
+    R.lL.rotation.z=0; R.rL.rotation.z=0;
     // corpo deitado na água, braçadas e pernadas
     R.group.position.set(P.pos.x-fx*.9, WATER_Y-.42+Math.sin(t*3)*.04, P.pos.z-fz*.9); R.group.rotation.set(Math.PI/2*.92, P.yaw+Math.PI, Math.sin(t*2)*.12);
     const mv=Math.hypot(P.vel.x,P.vel.z)>.4; const sp=mv?4.2:1.6, ph=t*sp;
@@ -5224,11 +5239,11 @@ const HORSE = {
   toggle(){
     if(this.mounted){ if(this.flying) return; this.mounted=false; const sx=Math.cos(P.yaw), sz=-Math.sin(P.yaw); this.pos.copy(P.pos); this.yaw=P.yaw+Math.PI; P.pos.x+=sx*1.3; P.pos.z+=sz*1.3; P.pos.y=groundAt(P.pos.x,P.pos.z,P.pos.y+2); AUDIO.stepS&&AUDIO.stepS('grass'); return; }
     if(P.swim||G.zone!=='world') return;
-    this.mounted=true; P.pos.x=this.pos.x; P.pos.z=this.pos.z; P.yaw=this.yaw+Math.PI; P.crouch=false; AUDIO.uiS&&AUDIO.uiS();
+    this.mounted=true; this.avisoT=performance.now(); P.pos.x=this.pos.x; P.pos.z=this.pos.z; P.yaw=this.yaw+Math.PI; P.crouch=false; AUDIO.uiS&&AUDIO.uiS();
     if(!G.flags.rodeHorse){ G.flags.rodeHorse=true; toast({name:'Montado em '+this.name, r:'rare', icon:'run'}, 'Empurre o joystick até a borda para galopar'); } },
   flying:false, landing:false,
   toggleFly(){ if(!this.mounted) return;
-    if(!this.flying){ if(P.st<10) { floatText(null,'Sem vigor','info'); return; } this.flying=true; this.landing=false; P.vel.y=0; P.pos.y+=1.2; P.onGround=false; G.shake=.2;
+    if(!this.flying){ if(P.st<10) { floatText(null,'Sem vigor','info'); return; } this.flying=true; this.avisoT=performance.now(); this.landing=false; P.vel.y=0; P.pos.y+=1.2; P.onGround=false; G.shake=.2;
       for(let i=0;i<16;i++) sparks(P.pos.clone().add(new THREE.Vector3((Math.random()-.5)*3,.2,(Math.random()-.5)*3)),0xe8e2d0,2,4,6);
       if(!G.flags.flewHorse){ G.flags.flewHorse=true; toast({name:this.name+' abriu as asas', r:'legend', icon:'run'}, 'Olhe para cima para subir; toque de novo para pousar'); } }
     else this.landing=true; },

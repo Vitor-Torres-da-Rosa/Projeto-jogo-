@@ -8,6 +8,8 @@ import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -172,7 +174,35 @@ public class MainActivity extends Activity {
     protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); if (web != null) web.onResume(); telaCheia(); }
+    protected void onResume() {
+        super.onResume(); if (web != null) web.onResume(); telaCheia();
+        // voltou da tela "permitir instalar apps desta fonte": continua a atualização
+        if (apkPendente != null && (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) { File f = apkPendente; apkPendente = null; instala(f); }
+    }
+
+    private File apkPendente;
+
+    private void instala(final File apk) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                        apkPendente = apk;
+                        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                        return;
+                    }
+                    Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".arquivos", apk);
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(u, "application/vnd.android.package-archive");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) {
+                    try { avisaJogo("ATUALIZA", new JSONObject().put("nome", "atualizacao.apk").put("fase", "erro").put("msg", String.valueOf(e.getMessage()))); } catch (Exception ignorar) { }
+                }
+            }
+        });
+    }
 
     @Override
     protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
@@ -214,17 +244,22 @@ public class MainActivity extends Activity {
         return d;
     }
 
-    private void avisaJogo(final JSONObject ev) {
+    private void avisaJogo(final JSONObject ev) { avisaJogo("PACOTE", ev); }
+
+    private void avisaJogo(final String alvo, final JSONObject ev) {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (web != null) web.evaluateJavascript("window.PACOTE&&PACOTE.evento(" + ev.toString() + ")", null);
+                if (web != null) web.evaluateJavascript("window." + alvo + "&&window." + alvo + ".evento(" + ev.toString() + ")", null);
             }
         });
     }
 
-    private void baixa(String endereco, String nome) {
-        File dest = new File(pastaPacote(), nome), tmp = new File(pastaPacote(), nome + ".tmp");
+    private void baixa(String endereco, String nome) { baixaPara(endereco, nome, pastaPacote(), "PACOTE"); }
+
+    /** Baixa um arquivo para a pasta indicada, avisando o jogo (window[alvo].evento). Devolve o arquivo ou null. */
+    private File baixaPara(String endereco, String nome, File pasta, String alvo) {
+        File dest = new File(pasta, nome), tmp = new File(pasta, nome + ".tmp");
         HttpURLConnection c = null;
         try {
             URL u = new URL(endereco);
@@ -256,21 +291,23 @@ public class MainActivity extends Activity {
                     long agora = System.currentTimeMillis();
                     if (agora - ultimo > 250) {
                         ultimo = agora;
-                        avisaJogo(new JSONObject().put("nome", nome).put("fase", "progresso").put("feito", feito).put("total", total));
+                        avisaJogo(alvo, new JSONObject().put("nome", nome).put("fase", "progresso").put("feito", feito).put("total", total));
                     }
                 }
             }
             if (dest.exists()) dest.delete();
             if (!tmp.renameTo(dest)) throw new Exception("não deu para salvar");
-            avisaJogo(new JSONObject().put("nome", nome).put("fase", "ok").put("bytes", dest.length()));
+            avisaJogo(alvo, new JSONObject().put("nome", nome).put("fase", "ok").put("bytes", dest.length()));
+            return dest;
         } catch (Exception e) {
             tmp.delete();
             try {
-                avisaJogo(new JSONObject().put("nome", nome).put("fase", "erro").put("msg", String.valueOf(e.getMessage())));
+                avisaJogo(alvo, new JSONObject().put("nome", nome).put("fase", "erro").put("msg", String.valueOf(e.getMessage())));
             } catch (Exception ignorar) { }
         } finally {
             if (c != null) c.disconnect();
         }
+        return null;
     }
 
     private class Pacote {
@@ -302,6 +339,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void cancelar() { cancelar = true; }
 
+        /** Número da montagem instalada (o mesmo do vN da página de Releases). */
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public int versao() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+        }
+
+        /** Baixa o APK novo do GitHub e abre o instalador do Android. */
+        @JavascriptInterface
+        public boolean atualizar(final String endereco) {
+            if (endereco == null || !endereco.startsWith("https://github.com/")) return false;
+            cancelar = false;
+            fila.execute(new Runnable() {
+                @Override
+                public void run() {
+                    File pasta = new File(getCacheDir(), "atualizacao");
+                    if (!pasta.exists()) pasta.mkdirs();
+                    File apk = baixaPara(endereco, "atualizacao.apk", pasta, "ATUALIZA");
+                    if (apk != null) instala(apk);
+                }
+            });
+            return true;
+        }
+
         @JavascriptInterface
         public boolean apagar(String nome) {
             if (nome == null || !NOME_OK.matcher(nome).matches()) return false;
@@ -310,6 +371,6 @@ public class MainActivity extends Activity {
     }
 
     private void avisaJogoCancelado(String nome) {
-        try { avisaJogo(new JSONObject().put("nome", nome).put("fase", "erro").put("msg", "cancelado")); } catch (Exception ignorar) { }
+        try { avisaJogo("PACOTE", new JSONObject().put("nome", nome).put("fase", "erro").put("msg", "cancelado")); } catch (Exception ignorar) { }
     }
 }

@@ -197,6 +197,7 @@ const AUDIO = {
     }, '2n').start(0);
   },
   music(mode){
+    if(typeof TRACKS!=='undefined' && TRACKS.momento(mode)){ this.mode='mp3'; return; } // tocando as trilhas do pacote: a sintetizada fica quieta
     if(!this.ok || mode===this.mode) return;
     this.mode=mode;
     Tone.Transport.bpm.rampTo(mode==='boss'?118: mode==='combat'?104: mode==='night'?60:72, 2);
@@ -257,7 +258,32 @@ const TRACKS = {
     const first=()=>{ tryPlay(); }; ['pointerdown','touchstart','keydown'].forEach(ev=>document.addEventListener(ev, first, {passive:true}));
     this._unbind=()=>['pointerdown','touchstart','keydown'].forEach(ev=>document.removeEventListener(ev, first));
   },
-  gameStarted(){ if(this._unbind) this._unbind(); this.stop(3); },
+  gameStarted(){ if(this._unbind) this._unbind(); this.stop(3); this.jogo=true; },
+  /* ---- trilhas do jogo (pacote extra): musica/<momento>_<n>.mp3
+     dia, noite, vila, perigo, combate, chefe, masmorra. Sem os arquivos fica a música sintetizada. */
+  CAT:{ peace:['dia'], night:['noite','dia'], vila:['vila','dia'], perigo:['perigo','noite'], combat:['combate'], boss:['chefe','combate'], dungeon:['masmorra','perigo','noite'] },
+  lista(cat){ if(!this._l) this._l={}; if(this._l[cat]) return this._l[cat];
+    const r=[]; for(let i=1;i<=20;i++){ if(this.url(cat+'_'+i)) r.push(cat+'_'+i); } if(this.url(cat)) r.push(cat); return this._l[cat]=r; },
+  temTrilhas(){ return this.lista('dia').length>0; },
+  escolhe(modo){ for(const c of (this.CAT[modo]||['dia'])){ const l=this.lista(c); if(l.length) return {c,l}; } return null; },
+  // troca de momento: luta entra rápido, a volta para a exploração espera um pouco (não fica pulando)
+  momento(modo){
+    if(!this.jogo) return false; const e=this.escolhe(modo); if(!e) return false;
+    const agora=performance.now();
+    if(this.cat===e.c) return true;
+    const luta=e.c==='combate'||e.c==='chefe', eraLuta=this.cat==='combate'||this.cat==='chefe';
+    if(eraLuta && !luta && agora-(this._lutaT||0)<7000) return true;
+    if(!luta && this.cat && agora-(this._trocaT||0)<12000 && !eraLuta) return true; // dia/noite/vila: sem trocar toda hora
+    if(luta) this._lutaT=agora;
+    this.cat=e.c; this._trocaT=agora;
+    // cada momento lembra em que música e em que ponto parou (a exploração volta de onde estava)
+    if(!this._pos) this._pos={}; const nome=this._pos[e.c] || e.l[Math.floor(Math.random()*e.l.length)]; this._pos[e.c]=nome;
+    this.toca(nome, luta?1.2:4);
+    return true;
+  },
+  toca(nome, fade){ const a=this.get(nome); if(!a) return; a.loop=this.lista(this.cat).length<2;
+    a.onended=()=>{ if(this.cur!==a) return; const l=this.lista(this.cat); const i=l.indexOf(nome); const prox=l[(i+1)%l.length]; this._pos[this.cat]=prox; const b=this.get(prox); if(b) b.currentTime=0; this.toca(prox, 1); };
+    this.play(nome, fade); },
 };
 // minimizou: pausa o jogo, cala a música e os efeitos; ao voltar fica no menu de pausa
 function aoMinimizar(sumiu){
@@ -4735,7 +4761,8 @@ function updateAudio(dt, night){
   const dungeon=G.zone==='dungeon';
   const boss=ENEMIES.some(e=>!e.dead&&e.def.boss&&e.aggro&&e.zone===G.zone&&e.pos.distanceTo(P.pos)<60);
   const fight=ENEMIES.some(e=>!e.dead&&e.aggro&&e.zone===G.zone&&e.def.ai!=='passive'&&e.pos.distanceTo(P.pos)<32);
-  AUDIO.music(P.dead?'night': boss?'boss': fight?'combat': dungeon?'dungeon': night>.5?'night':'peace');
+  let lugar=null; if(!dungeon) for(const l of LOCS){ if(l.hidden) continue; const d=Math.hypot(P.pos.x-l.x,P.pos.z-l.z); if(d<l.r*1.1){ lugar=l; break; } }
+  AUDIO.music(P.dead?'night': boss?'boss': fight?'combat': dungeon?'dungeon': lugar&&lugar.safe?'vila': lugar&&lugar.kind==='danger'?'perigo': night>.5?'night':'peace');
   let fire=0; for(const f of FIRES){ if(!f.on) continue; const d=Math.hypot(f.pos.x-P.pos.x,f.pos.z-P.pos.z); if(d<14) fire=Math.max(fire,(1-d/14)*.35); }
   let water=0; if(!dungeon){ for(const [dx,dz] of [[0,0],[8,0],[-8,0],[0,8],[0,-8]]) if(inWater(P.pos.x+dx,P.pos.z+dz)) water+=.06; }
   const alt=clamp((P.pos.y-10)/40,0,1);

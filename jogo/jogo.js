@@ -2733,7 +2733,11 @@ function updateEnemy(e, dt){
   if(e.stagger>0){ e.stagger-=dt; animateRig(e,dt,false,0); e.pos.y=groundAt(e.pos.x,e.pos.z,e.pos.y+1); return; }
   if(e.state==='surrender'){ animateRig(e,dt,false,0); e.group.rotation.y=enemyFacing(e,P.pos.x,P.pos.z); return; }
   // percepção
-  if(!e.aggro && sameZone && def.ai!=='passive' && !P.dead && dist<sightRange()){ if(dist<6 || !COL.blocked(e.pos.x,e.pos.z,P.pos.x,P.pos.z,e.pos.y)){ e.aggro=true; if(def.kind==='quad') AUDIO.growlS(def.look.bear?'A1':'E2'); if(def.boss&&def.kind!=='quad') say(def.name, bossLine(e.type)); } }
+  // voando no cavalo ninguém te vê: quem estava atrás de você desiste (só volta a te ver quando pousar)
+  if(HORSE.flying && e.aggro && !def.boss){ e.aggro=false; e.state='return'; }
+  // montado e um inimigo vem lutar: desmonta sozinho
+  if(e.aggro && sameZone && HORSE.mounted && !HORSE.flying && dist<16 && def.ai!=='passive'){ HORSE.toggle(); floatText(null,'Desmontou para lutar','info'); }
+  if(!e.aggro && sameZone && def.ai!=='passive' && !P.dead && !HORSE.flying && dist<sightRange()){ if(dist<6 || !COL.blocked(e.pos.x,e.pos.z,P.pos.x,P.pos.z,e.pos.y)){ e.aggro=true; if(def.kind==='quad') AUDIO.growlS(def.look.bear?'A1':'E2'); if(def.boss&&def.kind!=='quad') say(def.name, bossLine(e.type)); } }
   if(e.aggro && (!sameZone || P.dead || (dist>60 && e.pos.distanceTo(e.home)>40))){ e.aggro=false; e.state='return'; }
   if(def.ai==='passive'){
     if(sameZone && dist<14 && !P.crouch || e.state==='flee'){ e.state='flee'; e.timer-=dt; const ang=Math.atan2(-dx,-dz); e.group.rotation.y=ang; moving=moveEnemy(e,-nx,-nz,speed,dt); if(dist>40 || e.timer<0 && dist>20) e.state='idle'; }
@@ -2809,7 +2813,7 @@ function updateDragon(e,dt){
   r.wings[0].rotation.z=flap; r.wings[1].rotation.z=-flap;
   r.tail.forEach((s,i)=>{ s.rotation.y=Math.sin(t*1.6+i*.6)*.18 + (e.state==='tail'? Math.sin(e.timer*8)*.6:0); });
   r.neck.forEach((s,i)=>{ s.rotation.y=Math.sin(t*.9+i)*.05; });
-  if(!e.aggro){ if(G.zone==='world' && dist<34 && G.flags.gateOpen){ e.aggro=true; AUDIO.roarS(); G.shake=.6; say('Vorthrax','Pequena centelha... vou apagar você.'); } else { e.pos.y=groundAt(e.pos.x,e.pos.z); return; } }
+  if(!e.aggro){ if(G.zone==='world' && dist<34 && G.flags.gateOpen && !HORSE.flying){ e.aggro=true; AUDIO.roarS(); G.shake=.6; say('Vorthrax','Pequena centelha... vou apagar você.'); } else { e.pos.y=groundAt(e.pos.x,e.pos.z); return; } }
   const enr = e.hp<e.maxHp*.3 ? 1.3 : 1;
   const ground = groundAt(e.pos.x,e.pos.z);
   switch(e.state){
@@ -3204,26 +3208,28 @@ const FP2D = {
   init(){ const el=document.createElement('div'); el.id='fp2d'; el.innerHTML='<img class="fp-e" alt=""><img class="fp-d" alt="">';
     const cv=$('game'); cv.parentNode.insertBefore(el, cv.nextSibling); this.el=el; this.e=el.querySelector('.fp-e'); this.d=el.querySelector('.fp-d');
     const st=document.createElement('style'); st.textContent=`#fp2d{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden;display:none}
-#fp2d img{position:absolute;bottom:0;height:calc(100vh*.98);width:auto;will-change:transform}
-#fp2d .fp-e{left:0;transform-origin:0 100%}#fp2d .fp-d{right:0;transform-origin:100% 100%}`; document.head.appendChild(st); },
+#fp2d img{position:absolute;bottom:-5vh;height:105vh;width:auto;will-change:transform}
+#fp2d .fp-e{left:-5vh;transform-origin:0 100%}#fp2d .fp-d{right:-5vh;transform-origin:100% 100%}`; document.head.appendChild(st); },
   vale(){ const A=this.ARTE[P.model]; if(!A || this.ok[P.model]===false) return false; const w=weapon(); const wc=w?D(w).wc:null;
     if(!wc || !A.wc.includes(wc)) return false; if(A.off && !P.equip.offhand) return false; return true; },
   update(dt, moving){
     if(!this.el) this.init();
-    const quer = G.playing && !P.dead && !P.swim && LIFE.tp<.3 && G.zone && this.vale();
+    const quer = G.playing && !P.dead && !P.swim && !HORSE.mounted && LIFE.tp<.3 && G.zone && this.vale(); this._tick=true;
     if(quer && this.e.dataset.m!==P.model){ const m=P.model; this.e.dataset.m=m; this.ok[m]=undefined;
       this.e.onerror=this.d.onerror=()=>{ this.ok[m]=false; }; this.e.onload=()=>{ if(this.ok[m]!==false) this.ok[m]=true; };
       this.e.src='imagens/fp/'+m+'_e.webp'; this.d.src='imagens/fp/'+m+'_d.webp'; }
     this.on = quer && this.ok[P.model]===true;
     this.el.style.display=this.on?'block':'none'; if(!this.on) return false;
-    const t=G.t, bob=moving&&P.onGround?1:0, bx=Math.sin(t*(P.run?7:4.5))*6*bob, by=Math.abs(Math.sin(t*(P.run?7:4.5)))*8*bob;
+    const t=G.t, bob=moving&&P.onGround?1:0, bx=Math.sin(t*(P.run?7:4.5))*5*bob, by=Math.abs(Math.sin(t*(P.run?7:4.5)))*7*bob;
     // golpe: a espada corta da direita para o centro
     let a=0; if(P.swingT>0){ const dur=P.swingKind==='heavy'?.55:.32*(1-(P.rageAtk||0)); a=Math.sin(Math.min(1,1-P.swingT/dur)*Math.PI); }
     this.sw+=(a-this.sw)*Math.min(1,dt*30);
     const bl=P.blocking && P.guardBreak<=0 ? 1:0; this.bl+=(bl-this.bl)*Math.min(1,dt*14);
     const sw=this.sw, s=P.combo%2?1:-1;
-    this.d.style.transform=`translate(${bx-sw*26}vw,${by+sw*4-this.bl*-6}vh) rotate(${-sw*(s>0?38:24)}deg)`;
-    this.e.style.transform=`translate(${bx+this.bl*16}vw,${by-this.bl*12}vh) rotate(${this.bl*10}deg) scale(${1+this.bl*.12})`;
+    // os braços giram a partir do canto de baixo (que fica fora da tela), assim a borda cortada da imagem nunca aparece
+    const bq=this.bl;
+    this.d.style.transform=`translate(${(bx-sw*3).toFixed(1)}px,${(by+bq*14).toFixed(1)}px) rotate(${(-sw*(s>0?42:30)+bq*6).toFixed(2)}deg)`;
+    this.e.style.transform=`translate(${(bx*.6).toFixed(1)}px,${by.toFixed(1)}px) rotate(${(bq*4).toFixed(2)}deg) scale(${(1+bq*.32).toFixed(3)})`;
     // luz: acompanha o dia e a noite
     const k=FOTO.luz?Math.min(1.05,Math.max(.32,FOTO.luz.value.x)):1; const f=`brightness(${k.toFixed(2)})`; if(this.el.style.filter!==f) this.el.style.filter=f;
     return true;
@@ -3373,6 +3379,8 @@ function hurtPlayer(raw, srcPos, o={}){
   if(P && P.__peer){ NET.sendHurt(P.__peer, raw, srcPos, o); return 'hit'; }
   if(!P||P.dead||!G.playing) return 'none';
   if(P.invuln>0){ if(P.dodgeT>0) floatText(null,'Esquiva','info'); return 'dodge'; }
+  if(HORSE.flying) return 'none'; // voando ninguém te acerta
+  if(HORSE.mounted){ HORSE.toggle(); floatText(null,'Você caiu do cavalo','info'); } // tomou dano montado: desmonta
   P.combatT=8; P.regenDelay=Math.max(P.regenDelay,1);
   const fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw); const dx=srcPos.x-P.pos.x, dz=srcPos.z-P.pos.z; const dl=Math.hypot(dx,dz)||1; const facing=(dx*fx+dz*fz)/dl>.3;
   let dmg=raw;
@@ -4827,6 +4835,8 @@ function frame(now){
   updateAudio(dt,night);
   updateWorldBars();
   updateHUD(dt); if(!frozen||UI.dialogOpen) updateCompass();
+  // a arte de primeira pessoa some se nada a atualizou neste quadro (montado, nadando, câmera afastada)
+  if(FP2D.el){ if(!FP2D._tick || HORSE.mounted || P.swim || LIFE.tp>.3) FP2D.el.style.display='none'; FP2D._tick=false; }
   if(!DOF.render()) renderer.render(scene,camera);
 }
 const P_TITLE={pos:new THREE.Vector3(), yaw:0};

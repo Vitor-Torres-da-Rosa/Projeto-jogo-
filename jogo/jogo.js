@@ -632,7 +632,7 @@ const SHOPS = {
    MOTOR: renderer, qualidade, texturas procedurais, helpers de geometria, colisão
    ============================================================ */
 const SETTINGS_KEY='cdf_settings_v3';
-const DEFAULT_SETTINGS={quality: IS_TOUCH?'medium':'ultra', sens:1, invertY:false, lookStick:false, touchScale:1, touchAlpha:.85, vol:.8, music:.55, fov:72, dayLen:720, showFps:false};
+const DEFAULT_SETTINGS={quality: IS_TOUCH?'medium':'ultra', sens:1, invertY:false, lookStick:false, touchScale:1, touchAlpha:.85, vol:.8, music:.55, fov:72, dayLen:720, showFps:false, dof:'auto'};
 const SET = Object.assign({}, DEFAULT_SETTINGS, store.get(SETTINGS_KEY, {}));
 // uma vez só: no celular, quem estava em Alta/Ultra passa para Média (Alta travava)
 if(IS_TOUCH && !store.get('cdf_q_mig2',false)){ if(SET.quality==='high'||SET.quality==='ultra') SET.quality='medium'; store.set('cdf_q_mig2',true); store.set(SETTINGS_KEY,SET); }
@@ -3197,6 +3197,38 @@ function refreshViewmodel(){
     const sh=heaterShield({s_wood:0x6b4a2a,s_iron:0x5d6570,s_knight:0x2f343b}[sd.id]||0x5a4330, sd.id==='s_wood'?0x7a7a7a:0xb08d57, {s_wood:0x3a2a1c,s_iron:0x7a1a1a,s_knight:0x8a6a2a}[sd.id]||0x7a1a1a, .62);
     sh.position.set(.08,.02,-.16); sh.rotation.set(-.15,.45,.08); VM.left.add(sh); VM.off=sh; sh.traverse(o=>o.renderOrder=10); }
 }
+/* ---------- primeira pessoa com arte pintada (imagens/fp/<visual>_e.webp e _d.webp) ----------
+   Vale quando o visual tem arte e a arma combina com ela; senão ficam as mãos 3D. */
+const FP2D = {
+  ARTE:{ vanguard:{wc:['sword'], off:true} }, el:null, e:null, d:null, ok:{}, on:false, sw:0, bl:0,
+  init(){ const el=document.createElement('div'); el.id='fp2d'; el.innerHTML='<img class="fp-e" alt=""><img class="fp-d" alt="">';
+    const cv=$('game'); cv.parentNode.insertBefore(el, cv.nextSibling); this.el=el; this.e=el.querySelector('.fp-e'); this.d=el.querySelector('.fp-d');
+    const st=document.createElement('style'); st.textContent=`#fp2d{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden;display:none}
+#fp2d img{position:absolute;bottom:0;height:calc(100vh*.98);width:auto;will-change:transform}
+#fp2d .fp-e{left:0;transform-origin:0 100%}#fp2d .fp-d{right:0;transform-origin:100% 100%}`; document.head.appendChild(st); },
+  vale(){ const A=this.ARTE[P.model]; if(!A || this.ok[P.model]===false) return false; const w=weapon(); const wc=w?D(w).wc:null;
+    if(!wc || !A.wc.includes(wc)) return false; if(A.off && !P.equip.offhand) return false; return true; },
+  update(dt, moving){
+    if(!this.el) this.init();
+    const quer = G.playing && !P.dead && !P.swim && LIFE.tp<.3 && G.zone && this.vale();
+    if(quer && this.e.dataset.m!==P.model){ const m=P.model; this.e.dataset.m=m; this.ok[m]=undefined;
+      this.e.onerror=this.d.onerror=()=>{ this.ok[m]=false; }; this.e.onload=()=>{ if(this.ok[m]!==false) this.ok[m]=true; };
+      this.e.src='imagens/fp/'+m+'_e.webp'; this.d.src='imagens/fp/'+m+'_d.webp'; }
+    this.on = quer && this.ok[P.model]===true;
+    this.el.style.display=this.on?'block':'none'; if(!this.on) return false;
+    const t=G.t, bob=moving&&P.onGround?1:0, bx=Math.sin(t*(P.run?7:4.5))*6*bob, by=Math.abs(Math.sin(t*(P.run?7:4.5)))*8*bob;
+    // golpe: a espada corta da direita para o centro
+    let a=0; if(P.swingT>0){ const dur=P.swingKind==='heavy'?.55:.32*(1-(P.rageAtk||0)); a=Math.sin(Math.min(1,1-P.swingT/dur)*Math.PI); }
+    this.sw+=(a-this.sw)*Math.min(1,dt*30);
+    const bl=P.blocking && P.guardBreak<=0 ? 1:0; this.bl+=(bl-this.bl)*Math.min(1,dt*14);
+    const sw=this.sw, s=P.combo%2?1:-1;
+    this.d.style.transform=`translate(${bx-sw*26}vw,${by+sw*4-this.bl*-6}vh) rotate(${-sw*(s>0?38:24)}deg)`;
+    this.e.style.transform=`translate(${bx+this.bl*16}vw,${by-this.bl*12}vh) rotate(${this.bl*10}deg) scale(${1+this.bl*.12})`;
+    // luz: acompanha o dia e a noite
+    const k=FOTO.luz?Math.min(1.05,Math.max(.32,FOTO.luz.value.x)):1; const f=`brightness(${k.toFixed(2)})`; if(this.el.style.filter!==f) this.el.style.filter=f;
+    return true;
+  }
+};
 function animateViewmodel(dt, moving){
   const t=G.t; const bob = moving&&P.onGround ? Math.sin(t*(P.run?14:9)) : 0;
   const R0={x:.32,y:-.36,z:-.5}, L0={x:-.34,y:-.38,z:-.55};
@@ -3216,7 +3248,7 @@ function animateViewmodel(dt, moving){
   VM.right.rotation.x+=(rr.x-VM.right.rotation.x)*k; VM.right.rotation.y+=(rr.y-VM.right.rotation.y)*k; VM.right.rotation.z+=(rr.z-VM.right.rotation.z)*k;
   VM.left.position.x+=(lp.x-VM.left.position.x)*k; VM.left.position.y+=(lp.y-VM.left.position.y)*k; VM.left.position.z+=(lp.z-VM.left.position.z)*k;
   VM.left.rotation.x+=(lr.x-VM.left.rotation.x)*k; VM.left.rotation.y+=(lr.y-VM.left.rotation.y)*k; VM.left.rotation.z+=(lr.z-VM.left.rotation.z)*k;
-  VM.root.visible = !P.swim && LIFE.tp<.3;
+  VM.root.visible = !P.swim && LIFE.tp<.3 && !FP2D.update(dt, moving);
 }
 
 /* ---------- combate do jogador ---------- */
@@ -4255,6 +4287,7 @@ function renderSettings(){
     ${inGame?`<div class="set-actions"><button class="btn sm" type="button" data-cmd="coop">Multijogador${NET.live()?' · sala '+NET.code:''}</button><button class="btn sm ghost" type="button" data-cmd="horse">Chamar cavalo</button><button class="btn sm ghost" type="button" data-cmd="journal">Diário</button><button class="btn sm ghost" type="button" data-cmd="map">Mapa</button></div>`:''}
     <h3>Gráficos</h3>
     <div class="set"><div><div class="sl">Qualidade</div><div class="sh">Ultra usa a resolução máxima da tela. Se o celular esquentar ou travar, use Alta ou Média.</div></div>${seg('quality',[['low','Baixa'],['medium','Média'],['high','Alta'],['ultra','Ultra']])}</div>
+    <div class="set"><div><div class="sl">Desfoque ao longe</div><div class="sh">Perto nítido, longe suavemente desfocado. Automático: liga em Alta e Ultra.</div></div>${seg('dof',[['auto','Auto'],[true,'Ligado'],[false,'Desligado']])}</div>
     <div class="set"><div><div class="sl">Campo de visão</div></div><div>${rng2('fov',60,95,1,v=>v+'°')}</div></div>
     <div class="set"><div><div class="sl">Duração do dia</div><div class="sh">Tempo real de um dia completo no jogo.</div></div>${seg('dayLen',[[480,'8 min'],[720,'12 min'],[1200,'20 min']])}</div>
     <h3>Controles</h3>
@@ -4692,6 +4725,59 @@ function beginGame(){
 
 /* ---------- laço ---------- */
 let last=performance.now(), saveT=90, slowT=0, fogT=0, tgtT=0, titleA=0;
+/* ---------- DESFOQUE À DISTÂNCIA (profundidade de campo) ----------
+   Perto fica nítido; ao longe vai desfocando suavemente, como numa câmera de cinema.
+   Desenha a cena numa imagem, faz uma cópia borrada em meia resolução e mistura as duas
+   pela distância de cada ponto. Automático: liga em Alta e Ultra. */
+const DOF = {
+  ok:null, w:0, h:0,
+  ligado(){ const v=SET.dof; return v===true || (v==='auto' && (SET.quality==='high'||SET.quality==='ultra')); },
+  init(){
+    try{
+      const gl=renderer.getContext(); if(!renderer.capabilities.isWebGL2 && !renderer.extensions.get('WEBGL_depth_texture')) return this.ok=false;
+      const tipo = renderer.capabilities.isWebGL2 || renderer.extensions.get('OES_texture_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
+      this.rt=new THREE.WebGLRenderTarget(1,1,{type:tipo, minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, depthBuffer:true});
+      this.rt.depthTexture=new THREE.DepthTexture(1,1); this.rt.depthTexture.type=THREE.UnsignedIntType;
+      this.a=new THREE.WebGLRenderTarget(1,1,{type:tipo, minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, depthBuffer:false});
+      this.b=this.a.clone();
+      const vs='varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
+      // borrão separável (9 amostras)
+      const blur=new THREE.ShaderMaterial({ uniforms:{t:{value:null}, dir:{value:new THREE.Vector2()}}, vertexShader:vs, depthTest:false, depthWrite:false, toneMapped:false,
+        fragmentShader:`uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
+          void main(){ vec4 c=texture2D(t,vUv)*.2270270270;
+            c+=(texture2D(t,vUv+dir*1.3846153846)+texture2D(t,vUv-dir*1.3846153846))*.3162162162;
+            c+=(texture2D(t,vUv+dir*3.2307692308)+texture2D(t,vUv-dir*3.2307692308))*.0702702703; gl_FragColor=c; }` });
+      // mistura final pela distância
+      const fim=new THREE.ShaderMaterial({ uniforms:{tC:{value:this.rt.texture}, tB:{value:null}, tD:{value:this.rt.depthTexture}, cn:{value:.1}, cf:{value:500}, f0:{value:30}, f1:{value:150}},
+        vertexShader:vs, depthTest:false, depthWrite:false,
+        fragmentShader:`#include <packing>
+          uniform sampler2D tC, tB, tD; uniform float cn, cf, f0, f1; varying vec2 vUv;
+          void main(){ float d=texture2D(tD,vUv).x; float z=-perspectiveDepthToViewZ(d,cn,cf);
+            float k=smoothstep(f0,f1,z)*.92; vec4 c=mix(texture2D(tC,vUv), texture2D(tB,vUv), k);
+            gl_FragColor=vec4(c.rgb,1.0);
+          }`, toneMapped:false }); // a cena já sai com o tom de cor aplicado (three r128)
+      this.blur=blur; this.fim=fim;
+      this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2), blur); this.quad.frustumCulled=false;
+      this.cena=new THREE.Scene(); this.cena.add(this.quad); this.cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+      return this.ok=true;
+    }catch(e){ console.warn('desfoque',e); return this.ok=false; }
+  },
+  render(){
+    if(!this.ligado() || G.zone==='dungeon') return false;
+    if(this.ok===null) this.init(); if(!this.ok) return false;
+    const v=renderer.getDrawingBufferSize(new THREE.Vector2()), w=v.x|0, h=v.y|0;
+    if(w!==this.w||h!==this.h){ this.w=w; this.h=h; this.rt.setSize(w,h); this.a.setSize(w>>1,h>>1); this.b.setSize(w>>1,h>>1); }
+    try{
+      renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene,camera);
+      const px=new THREE.Vector2(); this.quad.material=this.blur;
+      this.blur.uniforms.t.value=this.rt.texture; this.blur.uniforms.dir.value.set(2/(w>>1),0); renderer.setRenderTarget(this.a); renderer.render(this.cena,this.cam);
+      this.blur.uniforms.t.value=this.a.texture; this.blur.uniforms.dir.value.set(0,2/(h>>1)); renderer.setRenderTarget(this.b); renderer.render(this.cena,this.cam);
+      const u=this.fim.uniforms; u.tB.value=this.b.texture; u.cn.value=camera.near; u.cf.value=camera.far; u.f0.value=Q.view*.1; u.f1.value=Q.view*.55;
+      this.quad.material=this.fim; renderer.setRenderTarget(null); renderer.render(this.cena,this.cam);
+      return true;
+    }catch(e){ console.warn('desfoque',e); this.ok=false; renderer.setRenderTarget(null); return false; }
+  }
+};
 let titleSkip=0;
 function frame(now){
   requestAnimationFrame(frame);
@@ -4710,7 +4796,7 @@ function frame(now){
     if(escolha){ // escolha de classe: o mapa visto do alto, girando devagar (desfocado pelo CSS)
       const a=titleA*2.2, R=55; camera.position.set(Math.sin(a)*R, 78, 50+Math.cos(a)*R); camera.lookAt(0,0,50);
       scene.fog.density*=.25; }
-    VM.root.visible=!escolha;
+    VM.root.visible=!escolha; if(FP2D.el) FP2D.el.style.display='none';
     if(IS_TOUCH && (titleSkip=(titleSkip+1)%2)) return; // no título, metade dos quadros basta
     renderer.render(scene,camera); return;
   }
@@ -4738,7 +4824,7 @@ function frame(now){
   updateAudio(dt,night);
   updateWorldBars();
   updateHUD(dt); if(!frozen||UI.dialogOpen) updateCompass();
-  renderer.render(scene,camera);
+  if(!DOF.render()) renderer.render(scene,camera);
 }
 const P_TITLE={pos:new THREE.Vector3(), yaw:0};
 

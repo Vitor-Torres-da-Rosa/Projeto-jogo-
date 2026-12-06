@@ -1563,15 +1563,21 @@ function chestMesh(x,z,y,rot=0){ const b=makeBuilder(x,z,y,rot);
 /* ---------- cemitério e cripta ---------- */
 function buildCemetery(){
   const L=LOC.cemit, y=L._h; const half=20;
-  const wallSeg=(ax,az,bx,bz)=>{ const len=Math.hypot(bx-ax,bz-az); const cx=(ax+bx)/2, cz=(az+bz)/2, ry=-Math.atan2(bz-az,bx-ax);
-    if(PROP.tem('muro_pedra')){ const k=Math.max(1,Math.round(len/4.5)); for(let i=0;i<k;i++){ const u=(i+.5)/k, px=ax+(bx-ax)*u, pz=az+(bz-az)*u; muro(px,terrainH(px,pz)-.2,pz,ry,len/k+.1,1.6,.6); } }
-    else { const m=Box(len,1.3,.5,MAT.stone,1.5); m.position.set(cx,terrainH(cx,cz)+.55,cz); m.rotation.y=ry; m.castShadow=true; STATIC.add(m); }
-    COL.box(Math.min(ax,bx)-.25,Math.max(ax,bx)+.25,Math.min(az,bz)-.25,Math.max(az,bz)+.25,terrainH(cx,cz)+1.2); };
+  // muro em pedaços curtos que acompanham o chão; onde o rio passa, o muro para (não entra na água)
+  const seco=(x,z)=>!inWater(x,z) && terrainH(x,z)>WATER_Y+.35;
+  const wallSeg=(ax,az,bx,bz)=>{ const len=Math.hypot(bx-ax,bz-az), ry=-Math.atan2(bz-az,bx-ax), k=Math.max(1,Math.round(len/2.5)), sl=len/k;
+    for(let i=0;i<k;i++){ const u0=i/k, u1=(i+1)/k, um=(i+.5)/k;
+      const x0=ax+(bx-ax)*u0, z0=az+(bz-az)*u0, x1=ax+(bx-ax)*u1, z1=az+(bz-az)*u1, px=ax+(bx-ax)*um, pz=az+(bz-az)*um;
+      if(!seco(x0,z0)||!seco(x1,z1)||!seco(px,pz)) continue;
+      const gy=Math.min(terrainH(x0,z0),terrainH(x1,z1),terrainH(px,pz)); // pé do muro no ponto mais baixo: não fica flutuando
+      if(PROP.tem('muro_pedra')) muro(px,gy-.2,pz,ry,sl+.1,1.6,.6);
+      else { const m=Box(sl+.06,1.3+(terrainH(px,pz)-gy),.5,MAT.stone,1.5); m.position.set(px,gy+(1.3+(terrainH(px,pz)-gy))/2-.1,pz); m.rotation.y=ry; m.castShadow=true; STATIC.add(m); }
+      COL.box(Math.min(x0,x1)-.25,Math.max(x0,x1)+.25,Math.min(z0,z1)-.25,Math.max(z0,z1)+.25,gy+1.2); } };
   wallSeg(L.x-half,L.z-half,L.x+half,L.z-half); wallSeg(L.x-half,L.z+half,L.x-3,L.z+half); wallSeg(L.x+3,L.z+half,L.x+half,L.z+half);
   wallSeg(L.x-half,L.z-half,L.x-half,L.z+half); wallSeg(L.x+half,L.z-half,L.x+half,L.z+half);
   const r=rng(44);
   for(let i=0;i<46;i++){ const x=L.x-16+(i%8)*4+(r()-.5), z=L.z-14+Math.floor(i/8)*4.4+(r()-.5); if(Math.hypot(x-L.x-10,z-L.z+10)<6) continue;
-    const gy=terrainH(x,z); const kind=r();
+    const gy=terrainH(x,z); const kind=r(); if(inWater(x,z) || gy<WATER_Y+.3) continue;
     if(PROP.tem('lapide')){ PROP.alto('lapide',x,gy-.05,z,(r()-.5)*.4,1.1+r()*.4); COL.circle(x,z,.45,gy+1.2); continue; }
     if(kind<.6){ const t=Box(.8,1.1+r()*.5,.22,MAT.stone,1); t.position.set(x,gy+.5,z); t.rotation.set((r()-.5)*.2,(r()-.5)*.3,(r()-.5)*.2); t.castShadow=true; STATIC.add(t); }
     else { const a=Box(.15,1.5,.15,MAT.dstone); a.position.set(x,gy+.75,z); STATIC.add(a); const c=Box(.8,.15,.15,MAT.dstone); c.position.set(x,gy+1.1,z); STATIC.add(c); }
@@ -1840,8 +1846,8 @@ function buildDungeon(){
       if((i*5+j*11)%13===0){ const bn=Box(.08,.5,.08,MAT.bone); bn.position.set(p.x+(R()-.5)*2,.05,p.z+(R()-.5)*2); bn.rotation.set(Math.PI/2,R()*3,0); STATIC.add(bn); }
     }
   }
-  const bp=D.boss; for(const s of [-1,1]){ const th=Box(2,3,1,MAT.gold); th.material=MAT.dstone; th.position.set(bp.x+s*5,1.5,bp.z-8); STATIC.add(th); }
-  const throne=Box(2.4,3.6,1.6,MAT.dstone); throne.position.set(bp.x,1.8,bp.z-9); STATIC.add(throne);
+  const bp=D.boss; for(const s of [-1,1]){ const th=Box(2,3,1,MAT.gold); th.material=MAT.dstone; th.position.set(bp.x+s*5,1.5,bp.z-8); STATIC.add(th); COL.box(bp.x+s*5-1.1,bp.x+s*5+1.1,bp.z-8.6,bp.z-7.4,H+5,-5); }
+  const throne=Box(2.4,3.6,1.6,MAT.dstone); throne.position.set(bp.x,1.8,bp.z-9); STATIC.add(throne); COL.box(bp.x-1.3,bp.x+1.3,bp.z-9.9,bp.z-8.1,H+5,-5);
   LIGHTS.push({pos:new THREE.Vector3(bp.x,3,bp.z), color:0x9d4edd, base:2.5, range:22, zone:'dungeon'});
 }
 
@@ -3269,14 +3275,29 @@ const FP2D = {
     const st=document.createElement('style'); st.textContent=`#fp2d{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden;display:none}
 #fp2d img{position:absolute;bottom:-5vh;height:105vh;width:auto;will-change:transform}
 #fp2d .fp-e{left:-5vh;transform-origin:0 100%}#fp2d .fp-d{right:-5vh;transform-origin:100% 100%}`; document.head.appendChild(st); },
-  vale(){ const A=this.ARTE[P.model]; if(!A || this.ok[P.model]===false) return false; const w=weapon(); const wc=w?D(w).wc:null;
-    if(!wc || !A.wc.includes(wc)) return false; if(A.off && !P.equip.offhand) return false; return true; },
+  // que imagem usar para a arma e para a mão esquerda.
+  // Arma da classe (ARTE.wc): <modelo>_d.webp. Outra arma: <modelo>_d_<tipo>.webp (ex.: vanguard_d_axe.webp), se existir.
+  // Sem escudo: <modelo>_e_vazio.webp se existir; senão o braço esquerdo some e fica só o direito.
+  img:{}, // caminho → true (existe) / false (não existe) / undefined (testando)
+  testa(src){ if(this.img[src]!==undefined) return this.img[src]; this.img[src]=null; const im=new Image(); im.onload=()=>{ this.img[src]=true; }; im.onerror=()=>{ this.img[src]=false; }; im.src=src; return null; },
+  escolha(){ const m=P.model, A=this.ARTE[m]; if(!A) return null; const w=weapon(); const d=w?D(w):null; const wc=d?d.wc:null; if(!wc) return null;
+    const base='imagens/fp/'+m; let dir;
+    const unica=base+'_d_'+w.id+'.webp'; // imagem só daquela arma (ex.: vanguard_d_w_knight.webp)
+    if(this.testa(unica)===true) dir=unica;
+    else if(A.wc.includes(wc)) dir=base+'_d.webp'; else { dir=base+'_d_'+wc+'.webp'; if(this.testa(dir)!==true) return null; }
+    if(WCLASS[wc] && WCLASS[wc].two && !A.wc.includes(wc)) return {dir, esq:null, r:d.r}; // duas mãos: a própria imagem já traz as duas
+    let esq=null; if(P.equip.offhand){ const u=base+'_e_'+P.equip.offhand.id+'.webp'; esq=this.testa(u)===true?u:base+'_e.webp'; } else { const v=base+'_e_vazio.webp'; if(this.testa(v)===true) esq=v; }
+    return {dir, esq, r:d.r}; },
+  vale(){ const e=this.escolha(); if(!e || this.img[e.dir]===false) return false; return true; },
   update(dt, moving){
     if(!this.el) this.init();
     const quer = G.playing && !P.dead && !P.swim && !HORSE.mounted && LIFE.tp<.3 && G.zone && this.vale(); this._tick=true;
-    if(quer && this.e.dataset.m!==P.model){ const m=P.model; this.e.dataset.m=m; this.ok[m]=undefined;
-      this.e.onerror=this.d.onerror=()=>{ this.ok[m]=false; }; this.e.onload=()=>{ if(this.ok[m]!==false) this.ok[m]=true; };
-      this.e.src='imagens/fp/'+m+'_e.webp'; this.d.src='imagens/fp/'+m+'_d.webp'; }
+    const E = quer ? this.escolha() : null;
+    if(E){ if(this.d.dataset.s!==E.dir){ this.d.dataset.s=E.dir; if(this.img[E.dir]!==true){ this.img[E.dir]=null; this.d.onload=()=>{ this.img[E.dir]=true; }; this.d.onerror=()=>{ this.img[E.dir]=false; }; } this.d.src=E.dir; }
+      const es=E.esq||''; if(this.e.dataset.s!==es){ this.e.dataset.s=es; if(es) this.e.src=es; } this.e.style.display=es?'':'none';
+      // raridade da arma: um brilho leve na lâmina, como o 3D fazia
+      const cor={uncommon:'#7fc77a',rare:'#4ea3dc',epic:'#ab7ae8',legend:'#e9a23b'}[E.r]; const f=cor?`drop-shadow(0 0 6px ${cor}) drop-shadow(0 0 14px ${cor}55)`:'none'; if(this.d.style.filter!==f) this.d.style.filter=f; }
+    this.ok[P.model] = E && this.img[E.dir]===true ? true : (this.ok[P.model]===false?false:undefined);
     this.on = quer && this.ok[P.model]===true;
     this.el.style.display=this.on?'block':'none'; if(!this.on) return false;
     const t=G.t, bob=moving&&P.onGround?1:0, bx=Math.sin(t*(P.run?7:4.5))*5*bob, by=Math.abs(Math.sin(t*(P.run?7:4.5)))*7*bob;
@@ -4611,10 +4632,12 @@ const MINI={ t:0, R:70,
       if(G.fog){ /* névoa: escurece o que não foi explorado */ }
       g.fillStyle='rgba(20,14,8,.18)'; g.fillRect(0,0,W,W);
       for(const l of LOCS){ if(l.hidden) continue; const dx=(l.x-P.pos.x)*k, dz=(l.z-P.pos.z)*k; if(Math.abs(dx)>W/2||Math.abs(dz)>W/2) continue;
-        g.fillStyle=l.kind==='danger'?'rgba(220,70,60,.55)':'rgba(230,200,140,.7)'; g.beginPath(); g.arc(W/2+dx,W/2+dz,2.2*dpr,0,TAU); g.fill(); } }
+        // lugares: losango vazado (o ponto vermelho cheio fica só para inimigo de verdade)
+        const q=3*dpr, cx=W/2+dx, cz=W/2+dz; g.strokeStyle=l.kind==='danger'?'rgba(200,150,230,.8)':'rgba(230,200,140,.8)'; g.lineWidth=1.4*dpr;
+        g.beginPath(); g.moveTo(cx,cz-q); g.lineTo(cx+q,cz); g.lineTo(cx,cz+q); g.lineTo(cx-q,cz); g.closePath(); g.stroke(); } }
     else { const gr=g.createRadialGradient(W/2,W/2,0,W/2,W/2,W/2); gr.addColorStop(0,'#2a2420'); gr.addColorStop(1,'#0d0b0a'); g.fillStyle=gr; g.fillRect(0,0,W,W); }
     const dot=(x,z,c,r)=>{ const dx=(x-P.pos.x)*k, dz=(z-P.pos.z)*k; if(dx*dx+dz*dz>(W/2-4)*(W/2-4)) return; g.fillStyle=c; g.beginPath(); g.arc(W/2+dx,W/2+dz,r*dpr,0,TAU); g.fill(); };
-    for(const e of ENEMIES){ if(e.dead||e.zone!==G.zone||e.def.ai==='passive') continue; dot(e.pos.x,e.pos.z,e.def.boss?'#ff3b2f':'#e0483c',e.def.boss?3.6:2.4); }
+    for(const e of ENEMIES){ if(e.dead||e.zone!==G.zone||e.def.ai==='passive'||(e.group&&!e.group.visible)) continue; dot(e.pos.x,e.pos.z,e.def.boss?'#ff3b2f':'#e0483c',e.def.boss?3.6:2.4); }
     if(typeof NET!=='undefined') for(const p of NET.peers.values()) if(p.zone===G.zone && !p.menu) dot(p.pos.x,p.pos.z,'#7fe07a',3);
     const q=G.tracked&&QUESTS[G.tracked]; const m=q&&q.state==='active'&&SYS.marker(q);
     if(m && m.zone===G.zone){ let dx=(m.x-P.pos.x)*k, dz=(m.z-P.pos.z)*k; const d=Math.hypot(dx,dz), lim=W/2-7*dpr; if(d>lim){ dx*=lim/d; dz*=lim/d; }

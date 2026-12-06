@@ -171,11 +171,15 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); if (web != null) web.saveState(b); }
 
     @Override
-    protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
+    protected void onPause() {
+        super.onPause();
+        // minimizou: o jogo pausa e cala o som antes de congelar
+        if (web != null) { web.evaluateJavascript("window.aoMinimizar&&aoMinimizar(true)", null); web.onPause(); web.pauseTimers(); }
+    }
 
     @Override
     protected void onResume() {
-        super.onResume(); if (web != null) web.onResume(); telaCheia();
+        super.onResume(); if (web != null) { web.resumeTimers(); web.onResume(); web.evaluateJavascript("window.aoMinimizar&&aoMinimizar(false)", null); } telaCheia();
         // voltou da tela "permitir instalar apps desta fonte": continua a atualização
         if (apkPendente != null && (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) { File f = apkPendente; apkPendente = null; instala(f); }
     }

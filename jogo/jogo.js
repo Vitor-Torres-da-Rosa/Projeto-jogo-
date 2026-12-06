@@ -259,7 +259,15 @@ const TRACKS = {
   },
   gameStarted(){ if(this._unbind) this._unbind(); this.stop(3); },
 };
-document.addEventListener('visibilitychange',()=>{ const a=TRACKS.cur; if(!a) return; if(document.hidden) a.pause(); else if(a._want) a.play().catch(()=>{}); });
+// minimizou: pausa o jogo, cala a música e os efeitos; ao voltar fica no menu de pausa
+function aoMinimizar(sumiu){
+  const a=TRACKS.cur; if(a){ if(sumiu) a.pause(); else if(a._want) a.play().catch(()=>{}); }
+  try{ const ctx=Tone.getContext().rawContext; if(sumiu){ if(ctx.state==='running') ctx.suspend(); } else if(ctx.state==='suspended' && AUDIO.ok) ctx.resume(); }catch(e){}
+  if(sumiu){ try{ if(G.playing && !P.dead && !UI.isOpen()) UI.openMenu(); INPUT.keys={}; }catch(e){} }
+}
+document.addEventListener('visibilitychange',()=>aoMinimizar(document.hidden));
+window.addEventListener('pagehide',()=>aoMinimizar(true));
+window.aoMinimizar=aoMinimizar;
 
 /* ---- 02_data.js ---- */
 /* ============================================================

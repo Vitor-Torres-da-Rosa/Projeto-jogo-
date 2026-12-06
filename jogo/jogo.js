@@ -3200,7 +3200,7 @@ function refreshViewmodel(){
 /* ---------- primeira pessoa com arte pintada (imagens/fp/<visual>_e.webp e _d.webp) ----------
    Vale quando o visual tem arte e a arma combina com ela; senão ficam as mãos 3D. */
 const FP2D = {
-  ARTE:{ vanguard:{wc:['sword'], off:true} }, el:null, e:null, d:null, ok:{}, on:false, sw:0, bl:0,
+  ARTE:{ vanguard:{wc:['sword'], off:true}, gladiator:{wc:['sword','dagger'], off:true} }, el:null, e:null, d:null, ok:{}, on:false, sw:0, bl:0,
   init(){ const el=document.createElement('div'); el.id='fp2d'; el.innerHTML='<img class="fp-e" alt=""><img class="fp-d" alt="">';
     const cv=$('game'); cv.parentNode.insertBefore(el, cv.nextSibling); this.el=el; this.e=el.querySelector('.fp-e'); this.d=el.querySelector('.fp-d');
     const st=document.createElement('style'); st.textContent=`#fp2d{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden;display:none}

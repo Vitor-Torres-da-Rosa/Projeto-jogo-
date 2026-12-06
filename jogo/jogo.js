@@ -2035,6 +2035,27 @@ const VEGM = {
   },
   // árvore avulsa (vila, cemitério...): versão detalhada com textura; sem o arquivo, usa a antiga
   mesh(t, fallback){ const v=this.KINDS[t][0]; const g=this.geo(v[0],v[1]); if(!g) return fallback(); return new THREE.Mesh(g, this.mat(t,g)); },
+  // troca suave entre a foto de longe e o modelo 3D: numa faixa de distância os dois aparecem
+  // e um vai "dissolvendo" no outro com o mesmo padrão de pontinhos (nunca sobra buraco nem duplica)
+  fade(mat, r0, r1, entra){
+    const prev=mat.onBeforeCompile, key=mat.customProgramCacheKey;
+    const U={uR0:{value:r0}, uR1:{value:r1}};
+    mat.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(mat,sh,r); Object.assign(sh.uniforms,U);
+      sh.vertexShader='varying float vFd;\n'+sh.vertexShader.replace(/}\s*$/,`
+        #ifdef USE_INSTANCING
+          vFd = distance(cameraPosition.xz, instanceMatrix[3].xz);
+        #else
+          vFd = 0.0;
+        #endif
+      }`);
+      sh.fragmentShader='uniform float uR0; uniform float uR1; varying float vFd;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
+        { float fa = smoothstep(uR0, uR1, vFd); ${entra?'fa = 1.0 - fa;':''}
+          float th = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
+          if(th >= fa) discard; }
+        #include <clipping_planes_fragment>`); };
+    const k0=key?key.call(mat):''; mat.customProgramCacheKey=()=>k0+(entra?'|fadeIn':'|fadeOut');
+    mat.needsUpdate=true; return mat;
+  },
   // chamado no fim de placeVegetation(): cria as malhas de perto/longe e esconde as antigas
   init(lists){
     this.sets.length=0; const d=new THREE.Object3D();
@@ -2057,7 +2078,9 @@ const VEGM = {
         const mk=g=>{ const im=new THREE.InstancedMesh(g,this.mat(t,g),items.length); im.castShadow=cast; im.receiveShadow=true; im.frustumCulled=false; im.count=0; scene.add(im); return im; };
         const M=new Float32Array(items.length*16);
         items.forEach((it,i)=>{ d.position.set(it.x,it.y,it.z); d.rotation.set(0,it.ry,0); d.scale.setScalar(it.s); d.updateMatrix(); M.set(d.matrix.elements,i*16); });
-        this.sets.push({t, items, M, R:foto?Rf:R, hi:mk(hiG), lo:loG?mk(loG):foto?FOTO.malha(foto,items.length):null});
+        const RR=foto?Rf:R, B=foto?Math.max(4,RR*.25):Math.max(4,RR*.15), hi=mk(hiG), lo=loG?mk(loG):foto?FOTO.malha(foto,items.length):null;
+        if(lo){ this.fade(hi.material, RR-B, RR+B, true); this.fade(lo.material, RR-B, RR+B, false); }
+        this.sets.push({t, items, M, R:RR, B:lo?B:0, hi, lo});
       }
       if(VEG[t]){ scene.remove(VEG[t]); VEG[t].count=0; }
     }
@@ -2068,14 +2091,15 @@ const VEGM = {
     if(px===undefined){ px=this.lx<1e8?this.lx:0; pz=this.lz<1e8?this.lz:0; }
     this.lx=px; this.lz=pz;
     for(const S of this.sets){
-      const R2=S.R*S.R;
+      // na faixa de troca a árvore entra nas duas listas (com folga, pois a lista só é refeita a cada 6 m andados e a câmera fica atrás do jogador)
+      const mg=S.B?S.B+5:0, Rh=S.R+mg, Rl=Math.max(0,S.R-mg), Rh2=Rh*Rh, Rl2=Rl*Rl;
       const n=Math.max(1,Math.floor(S.items.length*Q.trees)); let h=0,l=0; const ha=S.hi.instanceMatrix.array, la=S.lo?S.lo.instanceMatrix.array:null;
-      for(let i=0;i<n;i++){ const it=S.items[i]; const dx=it.x-px, dz=it.z-pz; const src=S.M.subarray(i*16,i*16+16);
-        if(dx*dx+dz*dz<R2){ ha.set(src,(h++)*16); } else if(la){ la.set(src,(l++)*16); } }
+      for(let i=0;i<n;i++){ const it=S.items[i]; const dx=it.x-px, dz=it.z-pz, d2=dx*dx+dz*dz; const src=S.M.subarray(i*16,i*16+16);
+        if(d2<Rh2) ha.set(src,(h++)*16); if(la && d2>=Rl2) la.set(src,(l++)*16); }
       S.hi.count=h; S.hi.instanceMatrix.needsUpdate=true; if(S.lo){ S.lo.count=l; S.lo.instanceMatrix.needsUpdate=true; }
     }
   },
-  update(px,pz){ FOTO.atualiza(); if(this.sets.length && Math.hypot(px-this.lx,pz-this.lz)>6) this.refresh(px,pz); if(Math.hypot(px-(this.px||1e9),pz-(this.pz||1e9))>10){ this.px=px; this.pz=pz; PROP.update(px,pz); } },
+  update(px,pz){ FOTO.atualiza(); if(this.sets.length && Math.hypot(px-this.lx,pz-this.lz)>3) this.refresh(px,pz); if(Math.hypot(px-(this.px||1e9),pz-(this.pz||1e9))>10){ this.px=px; this.pz=pz; PROP.update(px,pz); } },
 };
 
 /* ---- 05_models.js ---- */

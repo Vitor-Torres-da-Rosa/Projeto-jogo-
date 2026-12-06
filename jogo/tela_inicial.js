@@ -239,12 +239,12 @@
     const tronco=linha(x0,y0,x1,y1,6,46), galhos=[];
     for(let i=0;i<3;i++){ const p=tronco[(rnd(.2,.75)*tronco.length)|0]; galhos.push(linha(p[0],p[1],p[0]+rnd(-80,80),p[1]+rnd(50,130),4,20)); }
     raio={tronco,galhos,t:0,x:(x0+x1)/2,y:(y0+y1)/2};
-    const a=audio(); if(a&&a.ok) setTimeout(()=>{ try{ a.thunderS(); }catch(e){} }, rnd(250,900));
+    const a=audio(); if(a&&a.ok) setTimeout(()=>{ try{ a.thunderS(true); }catch(e){} }, rnd(250,900));
   }
   function ruge(){
     root.classList.add('ruge'); root.classList.remove('treme'); void root.offsetWidth; root.classList.add('treme');
     for(let i=0;i<70;i++) bocaFogo(1.8);
-    const a=audio(); if(a&&a.ok) try{ a.roarS(); }catch(e){}
+    const a=audio(); if(a&&a.ok) try{ a.roarS(true); }catch(e){}
     setTimeout(()=>root.classList.remove('ruge','treme'),1650);
   }
   function medir(){

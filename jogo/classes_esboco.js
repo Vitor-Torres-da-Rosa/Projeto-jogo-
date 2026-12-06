@@ -1,6 +1,6 @@
 /* =====================================================================
    ESCOLHA DE CLASSE NO ESTILO DO ESBOÇO
-   Passo 1: heróis em pedestais lado a lado, com as artes de imagens/herois/<id>.jpg
+   Passo 1: heróis em pedestais lado a lado, com as artes de imagens/herois/<id>.webp
             (sem a arte, usa um retrato 3D). No escolhido aparecem os dois
             heróis da classe para trocar, com brilho e brasas.
             Voltar → menu inicial. Selecionar → passo 2.
@@ -19,9 +19,12 @@
 #class-select:not(.passo1)>#esc{display:none}
 #class-select .class-grid{display:none}
 #esc{position:fixed;inset:0;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;font-family:Cinzel,serif;color:#ead7a8;
-  background:radial-gradient(ellipse at 50% 35%,rgba(60,30,18,.55),transparent 60%),linear-gradient(180deg,rgba(6,5,4,.55),rgba(6,5,4,.92)),url(imagens/tela_inicial.jpg) 50% 30%/cover;
+  background:radial-gradient(ellipse at 50% 40%,rgba(60,30,18,.35),transparent 65%),linear-gradient(180deg,rgba(6,5,4,.25),rgba(6,5,4,.7));
   padding:max(8px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));animation:escFade .35s ease-out}
-#esc::before{content:"";position:absolute;inset:-40px;background:inherit;filter:blur(16px) brightness(.45);z-index:-1}
+/* atrás: o mapa do jogo girando, visto de cima e desfocado */
+body.mapa-fundo #game{filter:blur(4px) brightness(.8) saturate(.95)}
+body.mapa-fundo #title{background:radial-gradient(ellipse at 50% 45%,rgba(8,10,9,0),rgba(8,10,9,.55))}
+body.mapa-fundo #class-select .hero-stage{background:linear-gradient(180deg,rgba(14,18,17,.55),rgba(8,10,10,.7))}
 #esc .esc-top{position:relative;justify-self:center;margin:2px 0 clamp(4px,1.5vh,12px);padding:clamp(6px,1.6vh,11px) clamp(34px,6vw,70px);font:900 clamp(16px,4.4vh,28px) Cinzel,serif;letter-spacing:.08em;color:#f6dfa6;text-shadow:0 2px 6px #000;text-transform:uppercase;
   background:linear-gradient(180deg,#9c1d14,#5e0d08);clip-path:polygon(0 50%,16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%);filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))}
 #esc .esc-top::before{content:"";position:absolute;inset:0;clip-path:inherit;padding:2px;background:linear-gradient(90deg,#8a6630,#ffe1a0 50%,#8a6630);-webkit-mask:linear-gradient(#000,#000) content-box exclude,linear-gradient(#000,#000);mask:linear-gradient(#000,#000) content-box exclude,linear-gradient(#000,#000)}
@@ -30,10 +33,10 @@
 #esc .esc-c{position:relative;flex:1 1 0;min-width:clamp(104px,13vw,120px);max-width:180px;scroll-snap-align:center;display:grid;grid-template-rows:minmax(0,1fr) auto;border:0;padding:0;background:none;cursor:pointer;color:inherit;font:inherit;text-align:center;transition:transform .25s,filter .25s;filter:brightness(.62) saturate(.8)}
 #esc .esc-c:hover{filter:brightness(.85)}
 #esc .esc-c.sel{filter:none;transform:translateY(-4px)}
-#esc .esc-fig{position:relative;min-height:0;overflow:hidden;border:1px solid #5b4630;border-bottom:0;background:#0b0907;box-shadow:inset 0 0 0 1px rgba(0,0,0,.8)}
+#esc .esc-fig{position:relative;min-height:0;overflow:hidden;border:1px solid #5b4630;border-bottom:0;background:radial-gradient(ellipse at 50% 70%,rgba(40,26,14,.35),rgba(8,6,4,.45));box-shadow:inset 0 0 0 1px rgba(0,0,0,.8)}
 #esc .esc-fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 14%;display:block;transition:opacity .3s}
 #esc .esc-fig img.r3d{object-fit:contain;object-position:50% 100%}
-#esc .esc-fig::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 18%,transparent 62%,rgba(10,7,5,.95));box-shadow:inset 0 0 22px rgba(0,0,0,.75)}
+#esc .esc-fig::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 70%,rgba(10,7,5,.85));box-shadow:inset 0 0 22px rgba(0,0,0,.5)}
 #esc .esc-c.sel .esc-fig{border-color:#d9a54a;box-shadow:0 0 18px 3px rgba(255,130,40,.45)}
 #esc .esc-c.sel .esc-fig img{animation:escZoom 9s ease-in-out infinite alternate}
 #esc .esc-troca{position:absolute;left:0;right:0;bottom:8px;z-index:2;display:none;justify-content:center;gap:8px}
@@ -73,7 +76,7 @@
 /* passo 2 cabendo inteiro na tela (celular deitado): herói inteiro à esquerda, nome e botões sempre visíveis */
 #class-select:not([hidden]):not(.passo1){position:fixed;inset:0;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(6px,1.6vh,12px);margin:0;max-width:none;width:auto;overflow:hidden;
   padding:max(8px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
-  background:linear-gradient(180deg,rgba(6,5,4,.6),rgba(6,5,4,.93)),url(imagens/tela_inicial.jpg) 50% 30%/cover;animation:escFade .3s ease-out}
+  background:linear-gradient(180deg,rgba(6,5,4,.35),rgba(6,5,4,.8));animation:escFade .3s ease-out}
 #class-select:not(.passo1)>.eyebrow{display:none}
 #class-select:not(.passo1) h2{margin:0;font-size:clamp(18px,5vh,30px);line-height:1.1;text-align:center}
 #class-select:not(.passo1) .hero-stage{margin:0;min-height:0;height:100%;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
@@ -99,7 +102,7 @@
   const fila=$('esc-fila');
   const keys=()=>Object.keys(CLASSES);
   // artes originais dos heróis (vanguarda e gladiador vieram em .png)
-  const ARTE=id=>'imagens/herois/'+id+(id==='vanguard'||id==='gladiator'?'.png':'.jpg');
+  const ARTE=id=>'imagens/herois/'+id+'.webp'; // artes recortadas, sem o fundo
   fila.innerHTML=keys().map(k=>{ const C=CLASSES[k]; return `<button type="button" class="esc-c" data-k="${k}" role="option"><div class="esc-fig"><img alt=""><span class="esc-troca">${CLASS_MODELS[k].map((m,i)=>`<i data-v="${m.id}" role="button" aria-label="${m.name}" style="background-image:url(${ARTE(m.id)})"></i>`).join('')}</span></div>
     <div class="esc-base"><span class="esc-emb">${typeof svg==='function'?svg(C.icon):''}</span><div class="esc-n">${C.name}</div><div class="esc-v"></div><div class="esc-d">${LEMA[k]||''}</div><small>FOR ${C.attr.str} · AGI ${C.attr.agi} · INT ${C.attr.int}</small></div></button>`; }).join('');
 
@@ -182,19 +185,37 @@
   // sempre que a escolha de classe abre, começa pelos pedestais
   new MutationObserver(()=>{ if(!sel.hidden) passo1(); }).observe(sel,{attributes:true,attributeFilter:['hidden']});
 
-  /* ---------- brasas subindo no cartão escolhido ---------- */
-  const cv=$('esc-fx'), g=cv.getContext('2d'); const PS=[]; let rodando=false, ultimo=0;
+  /* ---------- fogo no cartão escolhido: brasas com rastro e brilho quente na base ----------
+     As brasas guardam a posição relativa ao cartão, então acompanham o cartão quando a fila rola. */
+  const cv=$('esc-fx'), g=cv.getContext('2d'); const PS=[]; let rodando=false, ultimo=0, cartaoAnt=null;
+  const COR=[[255,244,200],[255,190,90],[255,110,35],[170,35,12]];
+  const corDe=t=>{ const f=Math.min(2.999,t*3), i=f|0, k=f-i, a=COR[i], b=COR[i+1]; return [a[0]+(b[0]-a[0])*k|0, a[1]+(b[1]-a[1])*k|0, a[2]+(b[2]-a[2])*k|0]; };
   function loop(now){
-    if(sel.hidden || !sel.classList.contains('passo1')){ rodando=false; g.clearRect(0,0,cv.width,cv.height); return; }
+    if(sel.hidden || !sel.classList.contains('passo1')){ rodando=false; g.clearRect(0,0,cv.width,cv.height); PS.length=0; return; }
     requestAnimationFrame(loop);
-    const dt=Math.min(.05,(now-ultimo)/1000); ultimo=now;
+    const dt=Math.min(.05,(now-ultimo)/1000); ultimo=now; const t=now/1000;
     const dpr=Math.min(2,devicePixelRatio||1), w=Math.round(innerWidth*dpr), h=Math.round(innerHeight*dpr); if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
-    const c=fila.querySelector('.esc-c.sel'); const r=c&&c.getBoundingClientRect();
-    if(r && Math.random()<dt*28) PS.push({x:r.left+Math.random()*r.width, y:r.bottom-r.height*.3*Math.random(), vy:-(20+Math.random()*50), l:0, m:1.5+Math.random()*2, s:.8+Math.random()*1.6, w:Math.random()*6});
-    g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,innerWidth,innerHeight); g.globalCompositeOperation='lighter';
-    for(let i=PS.length-1;i>=0;i--){ const p=PS[i]; p.l+=dt; if(p.l>p.m){ PS.splice(i,1); continue; } p.w+=dt*3; p.y+=p.vy*dt; p.x+=Math.sin(p.w)*12*dt;
-      const a=Math.sin(Math.PI*p.l/p.m); g.fillStyle=`rgba(255,150,50,${a*.3})`; g.beginPath(); g.arc(p.x,p.y,p.s*3,0,6.283); g.fill();
-      g.fillStyle=`rgba(255,220,150,${a})`; g.beginPath(); g.arc(p.x,p.y,p.s,0,6.283); g.fill(); }
+    const c=fila.querySelector('.esc-c.sel'); if(c!==cartaoAnt){ PS.length=0; cartaoAnt=c; }
+    const fig=c&&c.querySelector('.esc-fig'); const r=fig&&fig.getBoundingClientRect();
+    g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,innerWidth,innerHeight); if(!r) return;
+    // nascem na base da figura, espalhadas pela largura (mais no meio)
+    if(Math.random()<dt*20){ const u=(Math.random()+Math.random())/2; PS.push({u, dx:0, y:0, vy:-(28+Math.random()*46), vx:(Math.random()-.5)*10, l:0, m:1.4+Math.random()*1.8, s:.6+Math.random()*1.3, ph:Math.random()*6.283, fq:1.5+Math.random()*2.5}); }
+    // brilho quente na base, pulsando devagar
+    const fl=.55+.25*Math.sin(t*2.1)+.12*Math.sin(t*5.3+1)+.08*Math.sin(t*11.7);
+    const bx=r.left+r.width/2, by=r.bottom;
+    g.save(); g.translate(bx,by); g.scale(1,.42); const gr=g.createRadialGradient(0,0,0,0,0,r.width*.75);
+    gr.addColorStop(0,`rgba(255,120,40,${.32*fl})`); gr.addColorStop(.45,`rgba(200,60,18,${.14*fl})`); gr.addColorStop(1,'rgba(120,20,5,0)');
+    g.fillStyle=gr; g.beginPath(); g.arc(0,0,r.width*.75,0,6.283); g.fill(); g.restore();
+    g.globalCompositeOperation='lighter'; g.lineCap='round';
+    for(let i=PS.length-1;i>=0;i--){ const p=PS[i]; p.l+=dt; if(p.l>p.m){ PS.splice(i,1); continue; }
+      const k=p.l/p.m; p.vy*=1-dt*.25; p.y+=p.vy*dt; p.dx+=(p.vx+Math.sin(t*p.fq+p.ph)*16*(.4+k))*dt; // sobe girando no calor
+      const x=r.left+p.u*r.width+p.dx, y=by-6+p.y; if(y<r.top-20) { PS.splice(i,1); continue; }
+      const a=Math.min(1,p.l*6)*(1-k)*(.65+.35*Math.sin(t*23+p.ph)); const [cr,cg,cb]=corDe(k);
+      // rastro curto na direção do movimento
+      const sx=Math.sin(t*p.fq+p.ph)*16*(.4+k)+p.vx, len=.055;
+      g.strokeStyle=`rgba(${cr},${cg},${cb},${a*.55})`; g.lineWidth=p.s*1.1; g.beginPath(); g.moveTo(x,y); g.lineTo(x-sx*len,y-p.vy*len); g.stroke();
+      g.fillStyle=`rgba(${cr},${cg},${cb},${a*.18})`; g.beginPath(); g.arc(x,y,p.s*3.2,0,6.283); g.fill();
+      g.fillStyle=`rgba(255,${Math.min(255,cg+50)},${Math.min(255,cb+60)},${a})`; g.beginPath(); g.arc(x,y,p.s*.75,0,6.283); g.fill(); }
     g.globalCompositeOperation='source-over';
   }
 })();

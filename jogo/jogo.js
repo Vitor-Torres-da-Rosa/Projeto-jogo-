@@ -222,8 +222,10 @@ const AUDIO = {
   coinS(){ this._p('coin',.05,t=>this.chime.triggerAttackRelease(['E6','B6'],'32n',t)); },
   stepS(surface){ this._p('step',.18,t=>{ this.stepF.frequency.value = surface==='stone'?1800: surface==='water'?600: surface==='wood'?1200:850; this.step.triggerAttackRelease('32n',t); }); },
   growlS(pitch){ this._p('growl',.6,t=>this.growl.triggerAttackRelease(pitch||'C2','4n',t)); },
-  roarS(){ this._p('roar',1.5,t=>{ this.growl.triggerAttackRelease('A1','1n',t); this.thunder.triggerAttackRelease('2n',t); }); },
-  thunderS(){ this._p('thunder',2,t=>this.thunder.triggerAttackRelease('1n',t)); },
+  roarS(baixo){ this._p('roar',1.5,t=>{ this._baixo(baixo); this.growl.triggerAttackRelease('A1','1n',t); this.thunder.triggerAttackRelease('2n',t); }); },
+  thunderS(baixo){ this._p('thunder',2,t=>{ this._baixo(baixo); this.thunder.triggerAttackRelease('1n',t); }); },
+  // tela inicial: trovão e rugido bem baixinhos, para não abafar a música
+  _baixo(on){ clearTimeout(this._bT); this.thunder.volume.value=on?-24:-4; this.growl.volume.value=on?-34:-16; if(on) this._bT=setTimeout(()=>{ this.thunder.volume.value=-4; this.growl.volume.value=-16; },3200); },
   birdS(){ this._p('bird',.4,t=>{ const f=2400+Math.random()*1600; this.bird.triggerAttackRelease(f,'32n',t); this.bird.triggerAttackRelease(f*1.2,'32n',t+.09); }); },
   cricketS(){ this._p('cricket',.3,t=>{ for(let i=0;i<4;i++) this.cricket.triggerAttackRelease(4200,'64n',t+i*.045); }); },
   howlS(){ this._p('howl',6,t=>{ this.magic.triggerAttackRelease('A3','2n',t); }); }
@@ -636,9 +638,9 @@ const SET = Object.assign({}, DEFAULT_SETTINGS, store.get(SETTINGS_KEY, {}));
 if(IS_TOUCH && !store.get('cdf_q_mig2',false)){ if(SET.quality==='high'||SET.quality==='ultra') SET.quality='medium'; store.set('cdf_q_mig2',true); store.set(SETTINGS_KEY,SET); }
 const QUALITY = {
   low:   {pr:.85, shadow:512,  shadows:false, view:130, grass:.25, trees:.5, lights:2, refl:0,   rain:300,  clouds:4, grama:0},
-  medium:{pr:1.25,shadow:1024, shadows:true,  view:200, grass:.55, trees:.8, lights:4, refl:0,  rain:900, clouds:8, grama:5},
-  high:  {pr:1.75,shadow:2048, shadows:true,  view:280, grass:1,   trees:1,  lights:7, refl:96, rain:2000, clouds:12, grama:8},
-  ultra: {pr:3,   shadow:4096, shadows:true,  view:340, grass:1.6, trees:1,  lights:10, refl:256, rain:3000, clouds:16, grama:12}
+  medium:{pr:1.25,shadow:1024, shadows:true,  view:200, grass:.55, trees:.8, lights:4, refl:0,  rain:900, clouds:8, grama:7},
+  high:  {pr:1.75,shadow:2048, shadows:true,  view:280, grass:1,   trees:1,  lights:7, refl:96, rain:2000, clouds:12, grama:11},
+  ultra: {pr:3,   shadow:4096, shadows:true,  view:340, grass:1.6, trees:1,  lights:10, refl:256, rain:3000, clouds:16, grama:15}
 };
 let Q = QUALITY[SET.quality]||QUALITY.medium;
 
@@ -918,7 +920,9 @@ function terrainRaw(x,z, noFlat){
     const rd=roadDist(x,z); const rw=1-smooth(3,10,rd); if(rw>0) h-=detail*rw*.9;
   }
   // rio
-  if(x>-140){ const d=Math.abs(z-riverZf(x)); h=lerp(h,Math.min(h,1.4),1-smooth(8,24,d)); h=lerp(h,-2.6,1-smooth(3.5,8.5,d)); }
+  if(x>-140){ const d=Math.abs(z-riverZf(x));
+    const pb=(1-smooth(9,22,Math.abs(x-1.5)))*smooth(8,13,d)*(1-smooth(96,110,d)); if(pb>0) h=lerp(h,Math.max(h,1.1),pb); // cabeceiras da ponte e aterro da estrada até a terra firme
+    h=lerp(h,Math.min(h,1.4),1-smooth(8,24,d)); h=lerp(h,-2.6,1-smooth(3.5,8.5,d)); }
   // lago e ilha
   const dl=Math.hypot(x+150,z-118); h=lerp(h,Math.min(h,1.2),1-smooth(40,58,dl)); h=lerp(h,-3.2,1-smooth(28,42,dl));
   const di=Math.hypot(x+158,z-124); h=lerp(h,1.4,1-smooth(4,8,di));
@@ -1179,15 +1183,15 @@ function applyVegQuality(){
    altura e inclinação próprias) é feito uma vez só e replicado em volta do
    jogador. Cada folha pega a cor da imagem do chão (chao_grama) no ponto onde
    nasce, então combina com o chão. Mais longe fica só a imagem com relevo. */
-const GRAMA={ on:false, NB:240, VAR:3, MAXR:13, cx:1e9, cz:1e9,
+const GRAMA={ on:false, NB:360, VAR:3, MAXR:16, cx:1e9, cz:1e9,
   folhas(sem){ const r=rng(2024+sem*977), P=[], N=[], T=[], B=[], C=[], I=[]; let v=0;
     // tufos: 4 moitas por m² com folhas longas; entre elas, folhas curtas
-    const tufos=[]; const nt=2+Math.floor(r()*3); for(let i=0;i<nt;i++) tufos.push([r()-.5, r()-.5, .5+r()*.75]);
+    const tufos=[]; const nt=3+Math.floor(r()*3); for(let i=0;i<nt;i++) tufos.push([r()-.5, r()-.5, .5+r()*.75]);
     const gauss=()=>(r()+r()+r()-1.5)/1.5;
     for(let b=0;b<this.NB;b++){
       let bx, bz, alt, emTufo=b%2===0;
-      if(emTufo){ const t=tufos[b%tufos.length]; bx=t[0]+gauss()*.14; bz=t[1]+gauss()*.14; alt=(.22+.42*Math.pow(r(),.8))*t[2]; }
-      else { bx=r()-.5; bz=r()-.5; alt=.05+.12*r(); }
+      if(emTufo){ const t=tufos[b%tufos.length]; bx=t[0]+gauss()*.14; bz=t[1]+gauss()*.14; alt=(.32+.52*Math.pow(r(),.8))*t[2]; }
+      else { bx=r()-.5; bz=r()-.5; alt=.1+.2*r(); }
       bx=((bx+.5)%1+1)%1-.5; bz=((bz+.5)%1+1)%1-.5;
       const lar=(emTufo?.007:.005)+.009*r(), ang=r()*TAU, inc=(.12+.55*r()*r())*alt;
       const fx=Math.sin(ang), fz=Math.cos(ang), px=fz, pz=-fx, S=4, cor=r();
@@ -1227,7 +1231,7 @@ const GRAMA={ on:false, NB:240, VAR:3, MAXR:13, cx:1e9, cz:1e9,
     this.ims=[]; this.longe=[]; const n2=Math.ceil(this.MAXR*4+3)**2;
     for(let k=0;k<this.VAR;k++){ const g=this.folhas(k);
       const im=new THREE.InstancedMesh(g,mat,n); im.frustumCulled=false; im.receiveShadow=true; im.castShadow=false; im.count=0; scene.add(im); this.ims.push(im);
-      const g2=new THREE.BufferGeometry(); for(const a in g.attributes) g2.setAttribute(a,g.attributes[a]); g2.setIndex(g.index); g2.setDrawRange(0,Math.floor(g.index.count/3/6)*6);
+      const g2=new THREE.BufferGeometry(); for(const a in g.attributes) g2.setAttribute(a,g.attributes[a]); g2.setIndex(g.index); g2.setDrawRange(0,Math.floor(g.index.count/2/6)*6);
       const im2=new THREE.InstancedMesh(g2,mat,n2); im2.frustumCulled=false; im2.receiveShadow=false; im2.castShadow=false; im2.count=0; scene.add(im2); this.longe.push(im2); }
     this.im={set visible(v){ for(const m of GRAMA.ims.concat(GRAMA.longe)) m.visible=v; }, get visible(){ return GRAMA.ims[0].visible; }};
     this.on=true; this.camadas();
@@ -1249,7 +1253,7 @@ const GRAMA={ on:false, NB:240, VAR:3, MAXR:13, cx:1e9, cz:1e9,
       const h=c[0], v=c[1];
       if(v<.05) continue;
       const hs=Math.sin((x*12.9898+z*78.233))*43758.5453, fr=hs-Math.floor(hs); const q=Math.floor(fr*4), vi=Math.floor(fr*997)%this.VAR;
-      const mc=.5+.5*Math.sin(x*.37+Math.sin(z*.21)*2.3)*Math.cos(z*.29+Math.sin(x*.17)*1.7); d.position.set(x,h-.02,z); d.rotation.set(0,q*Math.PI/2,0); d.scale.set(1,(.45+.45*v)*(.55+.75*mc),1); d.updateMatrix();
+      const mc=.5+.5*Math.sin(x*.37+Math.sin(z*.21)*2.3)*Math.cos(z*.29+Math.sin(x*.17)*1.7); d.position.set(x,h-.02,z); d.rotation.set(0,q*Math.PI/2,0); d.scale.set(1,(.6+.4*v)*(.75+.6*mc),1); d.updateMatrix();
       const perto = dist < R*.85 || (dist < R*1.15 && (fr*7.31)%1 > (dist-R*.85)/(R*.3)); // passagem misturada entre as faixas
       if(perto) this.ims[vi].setMatrixAt(cnt[vi]++,d.matrix); else this.longe[vi].setMatrixAt(cnt2[vi]++,d.matrix); }
     this.ims.forEach((m,k)=>{ m.count=cnt[k]; m.instanceMatrix.needsUpdate=true; });
@@ -1456,7 +1460,7 @@ const b2v = (x,z)=>({x,z});
 
 /* ---------- ponte, fazenda, lago, torre ---------- */
 function buildBridge(){
-  const zc=riverZf(0), x=1.5, len=22, w=5; const top=2.2;
+  const zc=riverZf(0), x=1.5, len=28, w=5; const top=2.2;
   const fn=(px,pz)=>{ const t=Math.abs(pz-zc)/(len/2); const end=Math.max(terrainH(px,zc+Math.sign(pz-zc)*len/2), .6); return lerp(top, end, smooth(.55,1,t)); };
   COL.plat(x-w/2, x+w/2, zc-len/2, zc+len/2, top, fn);
   const b=makeBuilder(x,zc,0,0);
@@ -1464,9 +1468,10 @@ function buildBridge(){
     for(const s of [-1,1]){ b.add(Box(.4,.8,len/segs+.05,MAT.stone,1.5),s*(w/2-.2),yy+.4,pz); } }
   b.box(-(w/2-.2),0,.4,len,top+1); b.box(w/2-.2,0,.4,len,top+1);
   const arch=Cyl(4.2,4.2,w-.2,20,MAT.stone); arch.rotation.z=Math.PI/2; b.add(arch,0,top-.45-4.2,0);
-  for(const s of [-1,1]) b.add(Box(w,top+6.2,1.8,MAT.stone),0,(top-.3-6)/2,s*5.2);
-  for(const s of [-1,1]) b.add(Box(w-.4,top+5,len*.18,MAT.stone),0,(top-.3-5)/2,s*(len/2-len*.09));
-  NOVEG.push({x,z:zc,r:14});
+  for(const s of [-1,1]){ b.add(Box(w,top+6.2,1.8,MAT.stone),0,(top-.3-6)/2,s*5.2); b.box(0,s*5.2,w,1.8,0,top-.3); }
+  // aterro embaixo da rampa: acompanha a altura do piso (antes um bloco alto tapava a rampa e virava parede)
+  for(let i=0;i<segs;i++){ const pz=-len/2+(i+.5)*len/segs; if(Math.abs(pz)<6.2) continue; const yy=fn(x,zc+pz); const hh=yy-.5+3.2; if(hh>.1) b.add(Box(w-.4,hh,len/segs+.05,MAT.stone,1.5),0,yy-.5-hh/2,pz); }
+  NOVEG.push({x,z:zc,r:17});
 }
 function buildFarm(){
   const L=LOC.moinho; const x=L.x+6, z=L.z-4; const y=groundAt(x,z); const b=makeBuilder(x,z,y,0);
@@ -1910,8 +1915,10 @@ const FOTO={ V:8, PX:256, luz:{value:new THREE.Vector3(1,1,1)},
         vec3 c = instanceMatrix[3].xyz; float sc = length(instanceMatrix[0].xyz);
         float yaw = atan(instanceMatrix[0].z, instanceMatrix[0].x);
         vec2 d = normalize(cameraPosition.xz - c.xz + vec2(1e-4));
-        vec3 dir = vec3(d.x,0.0,d.y), rgt = vec3(d.y,0.0,-d.x);
-        vec3 wp = c + rgt*(position.x*uL*sc) + vec3(0.0,1.0,0.0)*((uY0 + position.y*(uY1-uY0))*sc);
+        vec3 rgt = vec3(d.y,0.0,-d.x);
+        float ym = (uY0+uY1)*.5*sc; vec3 mid = c + vec3(0.0,ym,0.0);
+        vec3 toC = normalize(cameraPosition - mid); vec3 up = normalize(cross(toC, rgt)); // vista de cima: a foto deita para encarar a câmera
+        vec3 wp = mid + rgt*(position.x*uL*sc) + up*((uY0 + position.y*(uY1-uY0))*sc - ym);
         float ang = atan(d.x, d.y) + yaw;
         vF = mod(floor(ang/6.2831853*uV + 0.5), uV);
         vec4 mvPosition = viewMatrix*vec4(wp,1.0); gl_Position = projectionMatrix*mvPosition;`);
@@ -4693,12 +4700,17 @@ function frame(now){
   if(G.slowmo>0){ G.slowmo-=dt; dt*=.35; }
   const frozen = !G.playing || G.paused || UI.dialogOpen || !$('trade').hidden;
   SHARED_U.uTime.value+=dt;
+  if(G.playing && document.body.classList.contains('mapa-fundo')){ document.body.classList.remove('mapa-fundo'); VM.root.visible=true; }
   if(!G.playing){ // câmera de apresentação no título
     titleA+=dt*.03; G.t+=dt; const cx=Math.sin(titleA)*48, cz=112+Math.cos(titleA)*48; P_TITLE.pos.set(cx,groundAt(cx,cz,99)+16,cz);
     camera.position.copy(P_TITLE.pos); camera.lookAt(0,4,108);
     if(!P) { G.hour=17.2; P_TITLE.yaw=0; }
     const saveP=P; P=(P&&P.pos)?P:P_TITLE; updateSky(dt); updateFires(dt); updateAnim(dt); updateLights(dt,1-smooth(-.08,.22,Math.sin((G.hour-6)/12*Math.PI))); updateParticles(dt); P=saveP;
-    if(!$('class-select').hidden) return; // a escolha de classe cobre a tela toda: o mundo atrás não precisa ser desenhado
+    const escolha=!$('class-select').hidden; document.body.classList.toggle('mapa-fundo',escolha);
+    if(escolha){ // escolha de classe: o mapa visto do alto, girando devagar (desfocado pelo CSS)
+      const a=titleA*2.2, R=55; camera.position.set(Math.sin(a)*R, 78, 50+Math.cos(a)*R); camera.lookAt(0,0,50);
+      scene.fog.density*=.25; }
+    VM.root.visible=!escolha;
     if(IS_TOUCH && (titleSkip=(titleSkip+1)%2)) return; // no título, metade dos quadros basta
     renderer.render(scene,camera); return;
   }

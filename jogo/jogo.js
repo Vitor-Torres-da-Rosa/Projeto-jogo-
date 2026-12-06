@@ -4296,6 +4296,9 @@ function renderSettings(){
     <div class="set"><div><div class="sl">Joystick de câmera (celular)</div><div class="sh">Desligado, você gira a câmera arrastando o lado direito da tela.</div></div>${seg('lookStick',[[true,'Ligado'],[false,'Desligado']])}</div>
     <div class="set"><div><div class="sl">Tamanho dos botões</div></div><div>${rng2('touchScale',.75,1.35,.05,v=>Math.round(v*100)+'%')}</div></div>
     <div class="set"><div><div class="sl">Opacidade dos botões</div></div><div>${rng2('touchAlpha',.3,1,.05,v=>Math.round(v*100)+'%')}</div></div>
+    ${typeof ATUALIZA!=='undefined' && ATUALIZA.pode()?`<h3>Atualização</h3>
+    <div class="set"><div><div class="sl">Atualizar sozinho</div><div class="sh">Ao abrir o jogo, se houver versão nova, ela é baixada sozinha e o Android só pede para confirmar a instalação.</div></div><div class="seg">${[[true,'Ligado'],[false,'Desligado']].map(([v,l])=>`<button type="button" data-atu="auto" data-val="${v}" class="${ATUALIZA.auto()===v?'on':''}">${l}</button>`).join('')}</div></div>
+    <div class="set"><div><div class="sl">Versão instalada: ${ATUALIZA.versao()}</div><div class="sh" id="atu-estado">${ATUALIZA.estadoTxt()}</div></div><button type="button" class="btn sm" data-atu="agora">Procurar atualização</button></div>`:''}
     <h3>Som</h3>
     <div class="set"><div><div class="sl">Volume geral</div></div><div>${rng2('vol',0,1,.05,v=>Math.round(v*100)+'%')}</div></div>
     <div class="set"><div><div class="sl">Música</div></div><div>${rng2('music',0,1,.05,v=>Math.round(v*100)+'%')}</div></div>

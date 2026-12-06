@@ -3287,7 +3287,7 @@ const FP2D = {
     else if(A.wc.includes(wc)) dir=base+'_d.webp'; else { dir=base+'_d_'+wc+'.webp'; if(this.testa(dir)!==true) return null; }
     if(WCLASS[wc] && WCLASS[wc].two && !A.wc.includes(wc)) return {dir, esq:null, r:d.r}; // duas mãos: a própria imagem já traz as duas
     let esq=null; if(P.equip.offhand){ const u=base+'_e_'+P.equip.offhand.id+'.webp'; esq=this.testa(u)===true?u:base+'_e.webp'; } else { const v=base+'_e_vazio.webp'; if(this.testa(v)===true) esq=v; }
-    return {dir, esq, r:d.r}; },
+    return {dir, esq, r:dir===unica?null:d.r}; }, // com imagem própria a arma já aparece como é: sem brilho por cima
   vale(){ const e=this.escolha(); if(!e || this.img[e.dir]===false) return false; return true; },
   update(dt, moving){
     if(!this.el) this.init();

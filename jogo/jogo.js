@@ -1898,7 +1898,8 @@ const FOTO={ V:8, PX:256, luz:{value:new THREE.Vector3(1,1,1)},
     try{
       const V=this.V, PX=this.PX; geo.computeBoundingBox(); const bb=geo.boundingBox; const L=Math.max(bb.max.x-bb.min.x, bb.max.z-bb.min.z)*1.04, H=(bb.max.y-bb.min.y)*1.02;
       const rt=new THREE.WebGLRenderTarget(PX*V, Math.round(PX*H/L)>0?PX*Math.max(1,Math.round(H/L)):PX, {format:THREE.RGBAFormat});
-      rt.texture.generateMipmaps=true; rt.texture.minFilter=THREE.LinearMipmapLinearFilter;
+      // sem mipmap: no celular a árvore fica pequena na tela, o mipmap mistura a folhagem com o fundo transparente e o teste de alfa apagava as folhas (sobrava só o tronco fino)
+      rt.texture.generateMipmaps=false; rt.texture.minFilter=THREE.LinearFilter; rt.texture.magFilter=THREE.LinearFilter;
       const cena=new THREE.Scene(); cena.add(new THREE.HemisphereLight(0xffffff,0x6a6050,.95)); const sol=new THREE.DirectionalLight(0xfff4e0,1.3); sol.position.set(.4,1,.6); cena.add(sol);
       const m=new THREE.Mesh(geo, Array.isArray(mat)?mat.map(x=>x.clone()):mat.clone()); [].concat(m.material).forEach(x=>{ x.onBeforeCompile=()=>{}; x.customProgramCacheKey=()=>'foto'; }); cena.add(m);
       const meia=(bb.max.y-bb.min.y)/2+H*.01; const cam=new THREE.OrthographicCamera(-L/2,L/2,meia,-meia,-50,50);
@@ -1914,7 +1915,7 @@ const FOTO={ V:8, PX:256, luz:{value:new THREE.Vector3(1,1,1)},
   },
   malha(f, n){
     const g=new THREE.PlaneGeometry(1,1); g.translate(0,.5,0);
-    const mat=new THREE.MeshBasicMaterial({map:f.tex, alphaTest:.45, side:THREE.DoubleSide, transparent:false});
+    const mat=new THREE.MeshBasicMaterial({map:f.tex, alphaTest:.3, side:THREE.DoubleSide, transparent:false});
     const U={uV:{value:this.V}, uL:{value:f.L}, uY0:{value:f.y0}, uY1:{value:f.y1}, uLuz:this.luz};
     mat.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
       sh.vertexShader='uniform float uV; uniform float uL; uniform float uY0; uniform float uY1; varying float vF;\n'+sh.vertexShader
@@ -4303,7 +4304,7 @@ function renderSettings(){
     ${inGame?`<div class="set-actions"><button class="btn sm" type="button" data-cmd="coop">Multijogador${NET.live()?' · sala '+NET.code:''}</button><button class="btn sm ghost" type="button" data-cmd="horse">Chamar cavalo</button><button class="btn sm ghost" type="button" data-cmd="journal">Diário</button><button class="btn sm ghost" type="button" data-cmd="map">Mapa</button></div>`:''}
     <h3>Gráficos</h3>
     <div class="set"><div><div class="sl">Qualidade</div><div class="sh">Ultra usa a resolução máxima da tela. Se o celular esquentar ou travar, use Alta ou Média.</div></div>${seg('quality',[['low','Baixa'],['medium','Média'],['high','Alta'],['ultra','Ultra']])}</div>
-    <div class="set"><div><div class="sl">Desfoque ao longe</div><div class="sh">Perto nítido, longe suavemente desfocado. Automático: liga em Alta e Ultra.</div></div>${seg('dof',[['auto','Auto'],[true,'Ligado'],[false,'Desligado']])}</div>
+    <div class="set"><div><div class="sl">Neblina e desfoque ao longe</div><div class="sh">Perto nítido; longe suavemente desfocado e enevoado. Automático: liga em Média, Alta e Ultra.</div></div>${seg('dof',[['auto','Auto'],[true,'Ligado'],[false,'Desligado']])}</div>
     <div class="set"><div><div class="sl">Campo de visão</div></div><div>${rng2('fov',60,95,1,v=>v+'°')}</div></div>
     <div class="set"><div><div class="sl">Duração do dia</div><div class="sh">Tempo real de um dia completo no jogo.</div></div>${seg('dayLen',[[480,'8 min'],[720,'12 min'],[1200,'20 min']])}</div>
     <h3>Controles</h3>
@@ -4750,7 +4751,7 @@ let last=performance.now(), saveT=90, slowT=0, fogT=0, tgtT=0, titleA=0;
    pela distância de cada ponto. Automático: liga em Alta e Ultra. */
 const DOF = {
   ok:null, w:0, h:0,
-  ligado(){ const v=SET.dof; return v===true || (v==='auto' && (SET.quality==='high'||SET.quality==='ultra')); },
+  ligado(){ const v=SET.dof; return v===true || (v==='auto' && SET.quality!=='low'); },
   init(){
     try{
       const gl=renderer.getContext(); if(!renderer.capabilities.isWebGL2 && !renderer.extensions.get('WEBGL_depth_texture')) return this.ok=false;
@@ -4761,19 +4762,32 @@ const DOF = {
       this.b=this.a.clone();
       const vs='varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
       // borrão separável (9 amostras)
-      const blur=new THREE.ShaderMaterial({ uniforms:{t:{value:null}, dir:{value:new THREE.Vector2()}}, vertexShader:vs, depthTest:false, depthWrite:false, toneMapped:false,
-        fragmentShader:`uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
-          void main(){ vec4 c=texture2D(t,vUv)*.2270270270;
-            c+=(texture2D(t,vUv+dir*1.3846153846)+texture2D(t,vUv-dir*1.3846153846))*.3162162162;
-            c+=(texture2D(t,vUv+dir*3.2307692308)+texture2D(t,vUv-dir*3.2307692308))*.0702702703; gl_FragColor=c; }` });
+      const blur=new THREE.ShaderMaterial({ uniforms:{t:{value:null}, tD:{value:this.rt.depthTexture}, dir:{value:new THREE.Vector2()}, cn:{value:.1}, cf:{value:500}, f0:{value:30}, f1:{value:150}}, vertexShader:vs, depthTest:false, depthWrite:false, toneMapped:false,
+        // só o que está longe entra no borrão: assim a árvore de perto não "mancha" o céu e o fundo atrás dela
+        fragmentShader:`#include <packing>
+          uniform sampler2D t, tD; uniform vec2 dir; uniform float cn, cf, f0, f1; varying vec2 vUv;
+          float pw(vec2 u){ float z=-perspectiveDepthToViewZ(texture2D(tD,u).x,cn,cf); return .02+smoothstep(f0*.6,f1*.6,z); }
+          void main(){ vec3 s=vec3(0.0); float ws=0.0; float w;
+            w=.2270270270*pw(vUv); s+=texture2D(t,vUv).rgb*w; ws+=w;
+            vec2 o1=dir*1.3846153846, o2=dir*3.2307692308;
+            w=.3162162162*pw(vUv+o1); s+=texture2D(t,vUv+o1).rgb*w; ws+=w;
+            w=.3162162162*pw(vUv-o1); s+=texture2D(t,vUv-o1).rgb*w; ws+=w;
+            w=.0702702703*pw(vUv+o2); s+=texture2D(t,vUv+o2).rgb*w; ws+=w;
+            w=.0702702703*pw(vUv-o2); s+=texture2D(t,vUv-o2).rgb*w; ws+=w;
+            gl_FragColor=vec4(s/ws,1.0); }` });
       // mistura final pela distância
-      const fim=new THREE.ShaderMaterial({ uniforms:{tC:{value:this.rt.texture}, tB:{value:null}, tD:{value:this.rt.depthTexture}, cn:{value:.1}, cf:{value:500}, f0:{value:30}, f1:{value:150}},
+      const fim=new THREE.ShaderMaterial({ uniforms:{tC:{value:this.rt.texture}, tB:{value:null}, tD:{value:this.rt.depthTexture}, cn:{value:.1}, cf:{value:500}, f0:{value:30}, f1:{value:150}, hc:{value:new THREE.Color()}, h0:{value:20}, h1:{value:200}, hk:{value:.4}},
         vertexShader:vs, depthTest:false, depthWrite:false,
         fragmentShader:`#include <packing>
-          uniform sampler2D tC, tB, tD; uniform float cn, cf, f0, f1; varying vec2 vUv;
+          uniform sampler2D tC, tB, tD; uniform float cn, cf, f0, f1, h0, h1, hk; uniform vec3 hc; varying vec2 vUv;
           void main(){ float d=texture2D(tD,vUv).x; float z=-perspectiveDepthToViewZ(d,cn,cf);
-            float k=smoothstep(f0,f1,z)*.92; vec4 c=mix(texture2D(tC,vUv), texture2D(tB,vUv), k);
-            gl_FragColor=vec4(c.rgb,1.0);
+            float k=smoothstep(f0,f1,z)*.92; vec3 c=mix(texture2D(tC,vUv).rgb, texture2D(tB,vUv).rgb, k);
+            // neblina do ar: o que está longe perde cor e contraste e clareia na cor do céu (o céu em si fica como está)
+            float n = d<.99999 ? smoothstep(h0,h1,z) : 0.0;
+            float l = dot(c, vec3(.299,.587,.114));
+            c = mix(c, vec3(l), n*.45);
+            c = mix(c, hc, n*hk);
+            gl_FragColor=vec4(c,1.0);
           }`, toneMapped:false }); // a cena já sai com o tom de cor aplicado (three r128)
       this.blur=blur; this.fim=fim;
       this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2), blur); this.quad.frustumCulled=false;
@@ -4785,13 +4799,15 @@ const DOF = {
     if(!this.ligado() || G.zone==='dungeon') return false;
     if(this.ok===null) this.init(); if(!this.ok) return false;
     const v=renderer.getDrawingBufferSize(new THREE.Vector2()), w=v.x|0, h=v.y|0;
-    if(w!==this.w||h!==this.h){ this.w=w; this.h=h; this.rt.setSize(w,h); this.a.setSize(w>>1,h>>1); this.b.setSize(w>>1,h>>1); }
+    const sb=IS_TOUCH?2:1; // no celular o borrão é feito em 1/4 da tela: mais leve e mais suave
+    if(w!==this.w||h!==this.h){ this.w=w; this.h=h; this.rt.setSize(w,h); this.a.setSize(w>>sb,h>>sb); this.b.setSize(w>>sb,h>>sb); }
     try{
       renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene,camera);
-      const px=new THREE.Vector2(); this.quad.material=this.blur;
-      this.blur.uniforms.t.value=this.rt.texture; this.blur.uniforms.dir.value.set(2/(w>>1),0); renderer.setRenderTarget(this.a); renderer.render(this.cena,this.cam);
-      this.blur.uniforms.t.value=this.a.texture; this.blur.uniforms.dir.value.set(0,2/(h>>1)); renderer.setRenderTarget(this.b); renderer.render(this.cena,this.cam);
-      const u=this.fim.uniforms; u.tB.value=this.b.texture; u.cn.value=camera.near; u.cf.value=camera.far; u.f0.value=Q.view*.1; u.f1.value=Q.view*.55;
+      const bu0=this.blur.uniforms; bu0.cn.value=camera.near; bu0.cf.value=camera.far; bu0.f0.value=Q.view*.08; bu0.f1.value=Q.view*.5; this.quad.material=this.blur;
+      this.blur.uniforms.t.value=this.rt.texture; this.blur.uniforms.dir.value.set(1.6/(w>>sb),0); renderer.setRenderTarget(this.a); renderer.render(this.cena,this.cam);
+      this.blur.uniforms.t.value=this.a.texture; this.blur.uniforms.dir.value.set(0,1.6/(h>>sb)); renderer.setRenderTarget(this.b); renderer.render(this.cena,this.cam);
+      const u=this.fim.uniforms, bu=this.blur.uniforms; u.tB.value=this.b.texture; u.cn.value=camera.near; u.cf.value=camera.far; u.f0.value=Q.view*.08; u.f1.value=Q.view*.5;
+      u.hc.value.copy(scene.fog.color).lerp(SKY.hemi?SKY.hemi.color:scene.fog.color,.25); u.h0.value=Q.view*.1; u.h1.value=Q.view*.9; u.hk.value=.36;
       this.quad.material=this.fim; renderer.setRenderTarget(null); renderer.render(this.cena,this.cam);
       return true;
     }catch(e){ console.warn('desfoque',e); this.ok=false; renderer.setRenderTarget(null); return false; }
